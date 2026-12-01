@@ -1,0 +1,397 @@
+'use strict';
+/* Môn TIẾNG ANH — tập đọc bằng phonics tổng hợp có hệ thống cho bé 7 tuổi.
+   Mỗi bài: nghe âm → ghép âm (blend) → xây từ → tìm hình → heart words → đọc câu → đoạn văn,
+   + ôn tập giãn cách (Leitner). Dữ liệu: data.js, top1000.js, core.js, store.js. Trang admin: admin.html. */
+
+/* ---------- tách từ thành các phần, mỗi phần có âm riêng (popup nhỏ gắn vào từ) ---------- */
+const playPart = p => p.s === null ? sleep(350) : Store.play(p.key).then(ok => ok || (p.g ? soundFallback(p.g) : speak(p.s, .6)));
+
+let pop = null;
+function closePop() { if (pop) { window.speechSynthesis?.cancel(); pop.remove(); pop = null; } }
+document.addEventListener('pointerdown', e => { if (pop && !pop.contains(e.target)) closePop(); });
+
+function explore(raw, anchor) {
+  closePop();
+  const w = cleanWord(raw); if (!w) return;
+  const shown = raw.replace(/[^A-Za-z']/g, '');
+  const ps = wordParts(w);
+  const el = pop = document.createElement('div'); el.className = 'pop';
+  const pic = PIC[w] || PIC[w.replace(/es$/, '')] || PIC[w.replace(/s$/, '')];  // hình minh hoạ (nếu có), kể cả dạng số nhiều
+  el.innerHTML = `<div class="pop-head">${pic ? `<span class="pop-pic">${pic}</span>` : ''}<b>${shown}</b>
+      <button class="pbtn" id="pall" aria-label="Hear word">🔊</button>
+      <button class="pbtn" id="px" aria-label="Close">✕</button></div>
+    <div class="ex-parts" id="exp">${ps.map((p, i) => `<button class="part ${p.s === null ? 'silent' : ''}" data-i="${i}">
+      <span class="t">${p.t}</span><small>${p.s === null ? 'silent' : p.s}</small></button>`).join('')}</div>`;
+  document.body.appendChild(el);
+  // đặt popup ngay dưới (hoặc trên) từ được chạm, không che chính từ đó
+  if (anchor) {
+    const r = anchor.getBoundingClientRect(), pw = el.offsetWidth, ph = el.offsetHeight;
+    const left = Math.max(8, Math.min(innerWidth - pw - 8, r.left + r.width / 2 - pw / 2));
+    let top = r.bottom + 12, up = false;
+    if (top + ph > innerHeight - 8) { top = r.top - ph - 12; up = true; }
+    el.style.left = left + 'px'; el.style.top = Math.max(8, top) + 'px';
+    el.style.setProperty('--ax', Math.max(18, Math.min(pw - 18, r.left + r.width / 2 - left)) + 'px');
+    el.classList.add(up ? 'up' : 'down');
+  } else { el.style.left = '50%'; el.style.top = '30%'; el.style.transform = 'translateX(-50%)'; }
+  const parts = [...el.querySelectorAll('.part')];
+  $('#px', el).onclick = closePop;
+  $('#pall', el).onclick = () => speak(w, .8);
+  parts.forEach((b, k) => b.onclick = async () => { b.classList.add('lit'); await playPart(ps[k]); b.classList.remove('lit'); });
+  speak(w, .8);
+}
+
+/* ---------- đoạn văn của mỗi unit: chạm từ để xem âm ---------- */
+function storyHTML(text) {
+  const sents = []; text.replace(/[^.!?]+[.!?]*"?\s*/g, m => { if (m.trim()) sents.push(m); return m; });
+  return sents.map(sen => `<span class="sent">${sen.trim().split(/\s+/).map(tok => {
+    const m = tok.match(/^([^A-Za-z']*)([A-Za-z']+)([^A-Za-z']*)$/);
+    if (!m) return tok;
+    return `${m[1]}<button class="w">${m[2]}</button>${m[3]}`;
+  }).join(' ')}</span>`).join(' ');
+}
+function wireStory(root) {
+  root.querySelectorAll('.w').forEach(b => b.onclick = () => explore(b.textContent, b));
+  const rd = $('#rd', root);
+  if (rd) rd.onclick = async () => {
+    closePop();
+    for (const sen of root.querySelectorAll('.sent')) {
+      sen.classList.add('lit'); await speak(sen.textContent, .75); sen.classList.remove('lit');
+    }
+  };
+}
+// Đọc thử cả đoạn bằng mic (nhận giọng nói liên tục); từ nào nghe được sẽ được tô xanh
+function listenLong(onText) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return null;
+  const r = new SR(); r.lang = 'en-US'; r.continuous = true; r.interimResults = true;
+  let text = '';
+  r.onresult = e => { text = [...e.results].map(x => x[0].transcript).join(' '); onText(text); };
+  r.onerror = () => { }; 
+  return { start() { try { r.start(); } catch { } }, stop() { try { r.stop(); } catch { } }, onend(cb) { r.onend = cb; }, get text() { return text; } };
+}
+/* ---------- danh sách từ của một level đọc (A–F): từ đọc được theo quy tắc + heart words ---------- */
+const rankOf = w => (TOPINFO[w] ? TOPINFO[w].rank : 99999);
+const byRank = (a, b) => rankOf(a) - rankOf(b) || a.localeCompare(b);
+const levelWordSets = R => {
+  const units = R.units.map(id => LEVELS[id - 1]);
+  return {
+    units,
+    heart: [...new Set(units.flatMap(L => [...L.tricky.map(x => x.toLowerCase()), ...(L.sight || [])]))].sort(byRank),
+  };
+};
+function levelWords(R) {
+  setTop({ back: true });
+  const { units, heart } = levelWordSets(R);
+  const chip = (w, h) => `<button class="chip ${h ? 'heart' : ''}" data-w="${escH(w)}">${escH(w)}</button>`;
+  stage.innerHTML = `<div class="card wide-card"><h2>Level ${R.id} words</h2>
+    <p class="hint">Tap a word to see its sounds.</p>
+    ${units.map(L => `<h3>${unitCode(L.id)} · ${L.graphemes.join(' ')} <small>(${L.words.length} words)</small></h3>
+      <div class="chips">${[...L.words].sort(byRank).map(w => chip(w, false)).join('')}</div>`).join('')}
+    <h3>❤️ Heart words — remember these! <small>(${heart.length} words)</small></h3>
+    <div class="chips">${heart.map(w => chip(w, true)).join('')}</div></div>`;
+  stage.querySelectorAll('.chip').forEach(c => c.onclick = () => explore(c.dataset.w, c));
+}
+
+function storyScreen(title, text) {
+  setTop({ back: true });
+  const canMic = !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+  stage.innerHTML = `<div class="card"><h2>${escH(title)}</h2>
+    <p class="hint">Tap any word to see its sounds.</p>
+    <div class="story">${storyHTML(text)}</div>
+    <div class="row"><button class="round small" id="rd" aria-label="Read to me">🔊</button>
+      ${canMic ? '<button class="mic" id="mic">🎤 Read it!</button>' : ''}
+      <button class="done-btn" id="sdone">I read it ✓</button></div><p class="hint" id="fb"></p></div>`;
+  wireStory(stage);
+  const words = [...stage.querySelectorAll('.w')], targets = words.map(b => cleanWord(b.textContent));
+  let starred = false;
+  const reward = () => { if (starred) return; starred = true; sfx.ok(); burst($('#sdone')); addStar(); };
+  $('#sdone').onclick = () => { reward(); $('#fb').textContent = 'Great reading! 🌟'; };
+  const mic = $('#mic');
+  if (mic) {
+    let rec = null;
+    mic.onclick = () => {
+      closePop();
+      if (rec) { rec.stop(); return; }
+      words.forEach(b => b.classList.remove('good'));
+      rec = listenLong(t => { const heard = new Set(norm(t)); words.forEach((b, i) => b.classList.toggle('good', heard.has(targets[i]))); });
+      if (!rec) return;
+      rec.onend(() => {
+        mic.classList.remove('rec'); mic.textContent = '🎤 Read it!';
+        const ok = words.filter(b => b.classList.contains('good')).length, ratio = ok / Math.max(1, words.length);
+        $('#fb').textContent = ratio >= .6 ? 'Great reading! 🌟' : 'Nice try! Tap the words and try again 💪';
+        if (ratio >= .6) reward(); rec = null;
+      });
+      mic.classList.add('rec'); mic.textContent = '■ Stop'; $('#fb').textContent = 'Read the story out loud… 👂'; rec.start();
+    };
+  }
+}
+async function storyStep(L, ctx) {
+  stage.innerHTML = `<div class="card"><h2>📖 Story time!</h2>
+    <p class="hint">Read the story. Tap a word if you need help.</p>
+    <div class="story">${storyHTML(STORIES[L.id])}</div>
+    <div class="row"><button class="round small" id="rd" aria-label="Read to me">🔊</button><button class="done-btn" id="sdone">I read it ✓</button></div></div>`;
+  wireStory(stage);
+  await new Promise(res => $('#sdone').onclick = res);
+  closePop(); sfx.ok(); burst($('#sdone')); ctx.stars++; addStar();
+  await sleep(700);
+}
+
+/* ---------- ôn tập giãn cách ---------- */
+const BOX_DAYS = [1, 2, 4, 8, 16];
+function record(key, ok) {
+  const r = S.review[key] || { box: 0, due: 0 };
+  r.box = ok ? Math.min(r.box + 1, 4) : 0;
+  r.due = Date.now() + (ok ? BOX_DAYS[r.box] : 0.01) * DAY;
+  S.review[key] = r; save();
+}
+const learnedUpTo = id => LEVELS.filter(l => l.id <= id);
+const poolG = id => learnedUpTo(id).flatMap(l => l.graphemes);
+const poolPic = id => learnedUpTo(id).flatMap(l => l.words).filter(w => PIC[w]);
+
+/* ---------- câu hỏi chọn đáp án ---------- */
+function choose(correct, ctx, key) {
+  return new Promise(res => {
+    let missed = false;
+    const btns = stage.querySelectorAll('.choice');
+    btns.forEach(b => b.onclick = () => {
+      if (b.dataset.v === correct) {
+        sfx.ok(); b.classList.add('good'); burst(b);
+        btns.forEach(x => x.disabled = true);
+        ctx.total++; if (missed) ctx.miss++; else { ctx.stars++; addStar(); }
+        if (key) record(key, !missed);
+        setTimeout(() => res(!missed), 900);
+      } else { sfx.no(); b.classList.add('bad'); b.disabled = true; missed = true; }
+    });
+  });
+}
+
+async function soundQ(g, ctx, id, withKey = true) {
+  const opts = shuffle([g, ...pick(poolG(id).filter(x => x !== g), 2)]);
+  stage.innerHTML = `<div class="card"><p class="hint">Which letter says this sound?</p>
+    <button class="round" id="rp">🔊</button>
+    <div class="row">${opts.map(o => `<button class="choice letter" data-v="${o}">${o}</button>`).join('')}</div></div>`;
+  $('#rp').onclick = () => sound(g);
+  sound(g);
+  await choose(g, ctx, withKey ? 'g:' + g : null);
+}
+
+async function matchQ(w, ctx, id, withKey = true) {
+  const opts = shuffle([w, ...pick(poolPic(id).filter(x => x !== w && PIC[x] !== PIC[w]), 2)]);
+  stage.innerHTML = `<div class="card"><p class="hint">Read the word. Find the picture!</p>
+    <div class="bigword">${w}</div>
+    <button class="round small" id="rp" aria-label="hear">🔊</button>
+    <div class="row">${opts.map(o => `<button class="choice pic" data-v="${o}">${PIC[o]}</button>`).join('')}</div></div>`;
+  $('#rp').onclick = () => speak(w);
+  const ok = await choose(w, ctx, withKey ? 'w:' + w : null);
+  await speak(w);
+  return ok;
+}
+
+/* ---------- các hoạt động ---------- */
+async function introG(L) {
+  for (const g of L.graphemes) {
+    const [kw, em] = KEY[g];
+    stage.innerHTML = `<div class="card"><p class="hint">New sound! Tap the letter 👆</p>
+      <button class="big-letter" id="bl">${g}</button>
+      <div class="kw"><span class="em">${em}</span> <b>${kw}</b></div></div>`;
+    const bl = $('#bl'); let shown = false;
+    await new Promise(res => bl.onclick = async () => {
+      bl.classList.remove('pulse'); void bl.offsetWidth; bl.classList.add('pulse');
+      await sound(g); await speak(kw);
+      if (!shown) { shown = true; next().then(res); }
+    });
+  }
+}
+
+async function blendW(w, id) {
+  const gs = splitG(w);
+  stage.innerHTML = `<div class="card"><p class="hint">Tap each sound, then blend!</p>
+    <div class="tiles" id="tl">${gs.map((g, i) => `<button class="tile ${i ? '' : 'glow'}" data-i="${i}">${g}</button>`).join('')}</div>
+    <div class="slide" id="sl"></div></div>`;
+  const tiles = [...stage.querySelectorAll('.tile')];
+  await new Promise(res => {
+    let n = 0;
+    tiles.forEach(t => t.onclick = async () => {
+      if (+t.dataset.i !== n) return;
+      n++; t.classList.remove('glow'); t.classList.add('lit');
+      if (tiles[n]) tiles[n].classList.add('glow');
+      await sound(gs[+t.dataset.i]);
+      if (n === gs.length) res();
+    });
+  });
+  $('#tl').classList.add('merge');
+  await sleep(500);
+  sfx.ok();
+  await speak(w, .7);
+  if (PIC[w]) stage.firstElementChild.insertAdjacentHTML('beforeend', `<div class="em huge">${PIC[w]}</div>`);
+  await next();
+}
+
+async function buildW(w, ctx, id) {
+  const gs = splitG(w);
+  const extra = pick(poolG(id).filter(x => !gs.includes(x) && x.length === 1), 2);
+  const bank = shuffle([...gs, ...extra]);
+  stage.innerHTML = `<div class="card"><p class="hint">Listen. Build the word!</p>
+    ${PIC[w] ? `<div class="em huge">${PIC[w]}</div>` : ''}
+    <button class="round small" id="rp">🔊</button>
+    <div class="boxes">${gs.map(() => `<div class="box"></div>`).join('')}</div>
+    <div class="row bank">${bank.map(g => `<button class="tile bank-tile" data-v="${g}">${g}</button>`).join('')}</div></div>`;
+  $('#rp').onclick = () => speak(w);
+  speak(w);
+  const boxes = [...stage.querySelectorAll('.box')];
+  let pos = 0, missed = false;
+  await new Promise(res => stage.querySelectorAll('.bank-tile').forEach(t => t.onclick = async () => {
+    if (t.dataset.v === gs[pos]) {
+      boxes[pos].textContent = gs[pos]; boxes[pos].classList.add('filled'); t.disabled = true; t.classList.add('used'); pos++;
+      sound(t.dataset.v);
+      if (pos === gs.length) res();
+    } else { sfx.no(); t.classList.add('bad'); setTimeout(() => t.classList.remove('bad'), 500); missed = true; }
+  }));
+  sfx.ok(); burst(boxes[0]);
+  ctx.total++; if (missed) ctx.miss++; else { ctx.stars++; addStar(); }
+  await sleep(500); await speak(w, .8); await sleep(400);
+}
+
+async function heartWord(w) {
+  stage.innerHTML = `<div class="card"><p class="hint">❤️ Heart word — tricky one! Tap to hear.</p>
+    <button class="heart-word" id="hw">${w}</button></div>`;
+  let shown = false;
+  await new Promise(res => $('#hw').onclick = async () => { explore(w, $('#hw')); if (!shown) { shown = true; next().then(res); } });
+}
+
+// Nhận dạng giọng nói (nếu trình duyệt hỗ trợ + có HTTPS); không thì bé tự đánh dấu
+function listen() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return null;
+  return () => new Promise(res => {
+    const r = new SR(); r.lang = 'en-US'; r.interimResults = false; r.maxAlternatives = 3;
+    r.onresult = e => res([...e.results[0]].map(x => x.transcript.toLowerCase()).join(' '));
+    r.onerror = () => res(null); r.onnomatch = () => res(''); r.onend = () => res(undefined);
+    try { r.start(); } catch { res(null); }
+  });
+}
+const norm = s => s.toLowerCase().replace(/[^a-z' ]/g, '').split(/\s+/).filter(Boolean);
+
+async function sentenceQ(s, ctx) {
+  const words = s.split(' ');
+  const rec = listen();
+  stage.innerHTML = `<div class="card"><p class="hint">Read the sentence! Tap a word to split it into sounds.</p>
+    <div class="sentence">${words.map((w, i) => `<button class="sw" data-i="${i}">${w}</button>`).join(' ')}</div>
+    <div class="row">
+      <button class="round small" id="hear">🔊</button>
+      ${rec ? `<button class="mic" id="mic">🎤 Read it!</button>` : ''}
+      <button class="done-btn" id="done">I read it ✓</button>
+    </div><p class="hint" id="fb"></p></div>`;
+  stage.querySelectorAll('.sw').forEach(b => b.onclick = () => explore(b.textContent, b));
+  $('#hear').onclick = async () => {
+    for (const b of stage.querySelectorAll('.sw')) { b.classList.add('lit'); await speak(b.textContent.replace(/[^\w']/g, ''), .8); b.classList.remove('lit'); }
+  };
+  await new Promise(res => {
+    $('#done').onclick = res;
+    const mic = $('#mic');
+    if (mic) mic.onclick = async () => {
+      mic.classList.add('rec'); $('#fb').textContent = 'Listening… 👂';
+      const t = await rec(); mic.classList.remove('rec');
+      if (t === null) { $('#fb').textContent = 'No microphone — tap "I read it" instead 😊'; return; }
+      const heard = norm(t || ''), target = norm(s);
+      const hits = target.map(w => heard.includes(w));
+      stage.querySelectorAll('.sw').forEach((b, i) => b.classList.toggle('good', hits[i]));
+      const ratio = hits.filter(Boolean).length / target.length;
+      if (ratio >= .6) { $('#fb').textContent = 'Great reading! 🌟'; res(); } else $('#fb').textContent = 'Nice try! Tap the words and try again 💪';
+    };
+  });
+  sfx.ok(); burst($('#done')); ctx.stars++; addStar();
+  await sleep(700);
+}
+
+/* ---------- bài học ---------- */
+async function lesson(L) {
+  const ctx = { total: 0, miss: 0, stars: 0 };
+  const id = L.id;
+  const picW = L.words.filter(w => PIC[w]);
+  const blendWords = pick(L.words, Math.min(4, L.words.length));
+  const buildWords = pick(picW.length >= 4 ? picW : L.words, 4);
+  const matchWords = pick(picW, Math.min(5, picW.length));
+  const due = Object.entries(S.review).filter(([k, r]) => r.due <= Date.now() && !(k.startsWith('g:') ? L.graphemes.includes(k.slice(2)) : L.words.includes(k.slice(2)))).map(([k]) => k);
+  const review = pick(due, 4);
+
+  const steps = [
+    ...review.map(k => () => k.startsWith('g:') ? soundQ(k.slice(2), ctx, id) : matchQ(k.slice(2), ctx, id)),
+    () => introG(L),
+    ...shuffle(L.graphemes).map(g => () => soundQ(g, ctx, id)),
+    ...blendWords.map(w => () => blendW(w, id)),
+    ...buildWords.map(w => () => buildW(w, ctx, id)),
+    ...matchWords.map(w => () => matchQ(w, ctx, id)),
+    ...L.tricky.map(w => () => heartWord(w)),
+    ...pick(L.sentences, 3).map(s => () => sentenceQ(s, ctx)),
+    () => storyStep(L, ctx),
+  ];
+  if (review.length) { stage.innerHTML = `<div class="card"><div class="em huge">🔁</div><h2>Let's remember!</h2></div>`; await sleep(900); }
+  for (let i = 0; i < steps.length; i++) { closePop(); setProgress(i / steps.length); await steps[i](); }
+  setProgress(1);
+  await finish(L, ctx);
+}
+
+async function finish(L, ctx) {
+  const acc = ctx.total ? 1 - ctx.miss / ctx.total : 1;
+  const passed = acc >= .75;
+  const prev = S.levels[L.id] || { plays: 0, best: 0 };
+  S.levels[L.id] = { plays: prev.plays + 1, best: Math.max(prev.best, Math.round(acc * 100)), done: prev.done || passed };
+  if (passed) {
+    S.unlocked = Math.max(S.unlocked, Math.min(L.id + 1, LEVELS.length));
+    [...L.graphemes.map(g => 'g:' + g), ...L.words.filter(w => PIC[w]).map(w => 'w:' + w)].forEach(k => { if (!S.review[k]) S.review[k] = { box: 0, due: Date.now() + DAY }; });
+    const t = today(), y = new Date(Date.now() - DAY).toISOString().slice(0, 10);
+    if (S.lastDay !== t) { S.streak = S.lastDay === y ? S.streak + 1 : 1; S.lastDay = t; }
+  }
+  save();
+  sfx.win();
+  const hasNext = passed && L.id < LEVELS.length;
+  stage.innerHTML = `<div class="card"><div class="em huge">${passed ? L.sticker : '🦊'}</div>
+    <h1>${passed ? 'Amazing!' : 'Good try!'}</h1>
+    <p class="big">${'⭐'.repeat(Math.max(1, Math.round(acc * 3)))}</p>
+    <p class="hint">${passed ? `You got a new sticker! ${S.streak > 1 ? '🔥 ' + S.streak + ' days in a row!' : ''}` : "Let's practise a little more!"}</p>
+    <div class="row">
+      ${hasNext ? '<button class="next" id="nx">Next level ➜</button>' : ''}
+      <button class="next alt" id="again">${passed ? 'Play again' : 'Try again'}</button>
+      <button class="next alt" id="home">Home 🏠</button></div></div>`;
+  burst($('.em.huge'));
+  if (hasNext) $('#nx').onclick = () => { setTop({ back: true, progress: 0 }); lesson(LEVELS[L.id]); };
+  $('#again').onclick = () => { setTop({ back: true, progress: 0 }); lesson(L); };
+  $('#home').onclick = () => location.reload();
+}
+
+/* ---------- màn hình của môn Tiếng Anh ---------- */
+const myStories = () => Store.custom().myStories || [];
+function englishHome() {
+  setTop({ back: true, icon: '⬅', onBack: () => goto('') });
+  stage.innerHTML = `<div class="home">
+    <div class="hero"><div class="fox">🦊</div><div><h1>English</h1><p>Pick your reading level!</p></div></div>
+    <div class="levels">${READING_LEVELS.map(R => `<div class="rl"><div class="badge">${R.id}</div>
+      <div class="path">${R.units.map(id => {
+    const L = LEVELS[id - 1], done = S.levels[id]?.done;
+    return `<div class="unit"><button class="node ${done ? 'done' : ''}" data-id="${id}">
+          <span class="num">${done ? L.sticker : unitCode(id)}</span><span class="letters">${L.graphemes.join(' ')}</span></button>
+          <button class="mini" data-words="${id}" aria-label="Story">📖 Story</button></div>`;
+  }).join('')}</div><button class="mini wbtn" data-lw="${R.id}">🔤 Words<br><small>${R.units.reduce((n, id) => n + LEVELS[id - 1].words.length, 0) + levelWordSets(R).heart.length}</small></button></div>`).join('')}
+      ${myStories().length ? `<div class="rl"><div class="badge">📚</div><div class="path">${myStories().map(st => `<button class="node" data-cs="${escH(st.id)}"><span class="num">📖</span><span class="letters">${escH(st.title)}</span></button>`).join('')}</div></div>` : ''}</div>
+    <button class="scan-btn" id="scan">📷 Read my own book</button></div>`;
+  stage.querySelectorAll('.node').forEach(n => n.onclick = () => { setTop({ back: true, progress: 0 }); lesson(LEVELS[n.dataset.id - 1]); });
+  stage.querySelectorAll('.mini').forEach(n => n.onclick = () => { const L = LEVELS[n.dataset.words - 1]; storyScreen('Story · Level ' + unitCode(L.id), STORIES[L.id]); });
+  stage.querySelectorAll('.wbtn').forEach(n => n.onclick = () => levelWords(READING_LEVELS.find(R => R.id === n.dataset.lw)));
+  stage.querySelectorAll('[data-cs]').forEach(n => n.onclick = () => { const st = myStories().find(x => x.id === n.dataset.cs); if (st) storyScreen(st.title, st.text); });
+  $('#scan').onclick = scanScreen;
+}
+
+// Phần của môn này trong màn Phụ huynh
+function englishReport() {
+  const due = Object.values(S.review).filter(r => r.due <= Date.now()).length;
+  return `<h3>🔤 English</h3><ul class="stats">
+      <li>🔁 Mục đang chờ ôn tập: <b>${due}</b></li>
+      ${LEVELS.map(L => { const r = S.levels[L.id]; return `<li>Level ${unitCode(L.id)} (${L.graphemes.join(' ')}): ${r ? `đã học ${r.plays} lần, chính xác cao nhất <b>${r.best}%</b> ${r.done ? '✅' : ''}` : 'chưa học'}</li>`; }).join('')}
+    </ul>
+    <p class="note">Bé có thể chọn bất kỳ level nào; đạt ≥ 75% chính xác thì level được đánh dấu hoàn thành. Mỗi ngày nên học 1 bài (10–15 phút).<br>
+    Mẹo: thu âm giọng thật của bạn cho từng âm để phát âm chuẩn hơn giọng máy.</p>
+    <p class="note">Giọng đọc cả từ (nếu bạn tải từ Wikimedia) là giọng người thật của cộng đồng Wikimedia Commons / Wiktionary, giấy phép Creative Commons (CC BY hoặc CC BY-SA); tác giả từng file xem ở trang file tương ứng trên commons.wikimedia.org.</p>
+    <a class="next alt" href="admin.html" style="text-decoration:none;text-align:center">🎤 Ghi âm &amp; nhập dữ liệu (English)</a>`;
+}
+
+registerSubject({ id: 'english', name: 'English', icon: '🔤', color: '#ffb84d', ready: true, start: englishHome, report: englishReport });
