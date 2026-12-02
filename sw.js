@@ -1,6 +1,6 @@
 // Network-first, rơi về cache khi offline.
-const CACHE = "reading-fox-v30";
-const FILES = ["./", "index.html", "style.css", "data.js", "top1000.js", "core.js", "store.js", "admin.html", "admin.js", "admin.css", "shared.js", "english.js", "math.js", "mathtools.js", "mathskills.js", "mathstrategy.js", "vietnamese.js", "drawing.js", "piano.js", "app.js", "scan.js", "manifest.json", "mascot.png", "icon.png"];
+const CACHE = "reading-fox-v31";
+const FILES = ["./", "index.html", "style.css", "data.js", "top1000.js", "core.js", "store.js", "admin.html", "admin.js", "admin.css", "shared.js", "english.js", "math.js", "mathtools.js", "mathskills.js", "mathstrategy.js", "mathanim.js", "vietnamese.js", "drawing.js", "piano.js", "app.js", "scan.js", "manifest.json", "mascot.png", "icon.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", e => {

@@ -11,8 +11,7 @@ const STRATS = {
     icon: '⚖️', title: 'Add: Compensation', sub: 'Take from one, give to the other.', vi: 'Cộng bù trừ',
     make() { let a, b; do { a = ri(14, 78); b = ri(14, 78); } while (a % 10 === 0 || b % 10 === 0 || a + b > 100); return { a, b }; },
     text: p => `${p.a} + ${p.b}`,
-    html: (p, B, S_) => `<div class="stv">${base10(Math.floor(p.a / 10), p.a % 10)}<span class="stop">+</span>${base10(Math.floor(p.b / 10), p.b % 10)}</div>
-      <div class="stg"><b>${p.a}</b><b>+</b><b>${p.b}</b><b>= ?</b>
+    html: (p, B, S_) => `<div class="stg"><b>${p.a}</b><b>+</b><b>${p.b}</b><b>= ?</b>
         <span>${S_('s1')} ${B('k1')}</span><i></i><span>${S_('s2')} ${B('k2')}</span><i></i></div>
       <div class="stl">${B('x')} <b>+</b> ${B('y')} <b>=</b> ${B('t')}</div>`,
     // trả về { ô sai: gợi ý }; cách làm tròn số hạng nào cũng được, miễn bớt bên này thì thêm bên kia và có một số tròn chục
@@ -81,10 +80,22 @@ function strategyHome() {
     <div class="munits dhome">${Object.entries(STRATS).map(([id, s]) => { const st = stratState(id); return `<button class="mu" data-id="${id}"><span class="mi">${s.icon}</span><b>${s.title}</b><small>${s.sub}</small>${st.plays ? `<small>best ${st.best}%</small>` : ''}</button>`; }).join('')}</div></div>`;
   stage.querySelectorAll('.mu').forEach(b => b.onclick = () => strategyRound(b.dataset.id));
 }
+const DEMO = { cadd: { a: 38, b: 25 }, csub: { a: 52, b: 28 }, split: { a: 47, b: 35 } };      // ví dụ mẫu, khác đề luyện
+function strategyLearn(id) {
+  const S_ = STRATS[id];
+  return new Promise(res => {
+    setTop({ back: true, icon: '⬅', onBack: () => { res(false); strategyHome(); } });
+    stage.innerHTML = `<div class="card stcard"><h2>${S_.icon} Watch and understand</h2><div class="stbig">${S_.text(DEMO[id])} = ?</div><div class="animbox" id="anim"></div><div class="stcap" id="stcap">Press play and watch the blocks move.</div>
+      <div class="row"><button class="round small" id="stplay" aria-label="Play">▶</button><button class="next" id="stgo">Now you try ➜</button></div></div>`;
+    const sc = blockScene($('#anim'), id, DEMO[id]), play = () => Reader.toggle($('#stplay'), alive => sc.play(alive, t => { $('#stcap').textContent = t; }));
+    $('#stplay').onclick = play; $('#stgo').onclick = () => res(true); play();
+  });
+}
 async function strategyRound(id) {
-  const S_ = STRATS[id], st = stratState(id); let right = 0, left = false;
-  for (let i = 0; i < STRAT_N && !left; i++) {
-    const ok = await strategyProblem(id, S_.make(), i, () => { left = true; });
+  const S_ = STRATS[id], st = stratState(id); let right = 0;
+  if (!(await strategyLearn(id))) return;
+  for (let i = 0; i < STRAT_N; i++) {
+    const ok = await strategyProblem(id, S_.make(), i);
     if (ok === null) return;
     if (ok) { right++; addStar(); }
   }
@@ -98,14 +109,19 @@ async function strategyRound(id) {
 function strategyProblem(id, p, i) {
   const S_ = STRATS[id];
   return new Promise(res => {
-    const v = {}; let cur = null, tries = 0, done = false;
+    const v = {}; let cur = null, tries = 0, done = false, helped = false;
     setTop({ back: true, icon: '⬅', onBack: () => { res(null); strategyHome(); }, progress: i / STRAT_N });
     const B = k => `<button class="blk" data-k="${k}" aria-label="blank"></button>`;
     const sign = k => `<button class="sgn" data-s="${k}" aria-label="plus or minus"></button>`;
     stage.innerHTML = `<div class="card stcard"><p class="hint">Question ${i + 1} of ${STRAT_N} · ${S_.title} <button class="round small say" id="stsay" aria-label="Listen">🔊</button></p>
+      <div class="animbox" id="anim"></div><div class="stcap" id="stcap"></div><div class="row"><button class="next alt" id="stwatch">▶ Watch the blocks</button></div>
       ${S_.html(p, B, sign)}<div class="mfb" id="stfb">Tap a box, then tap numbers.${id === 'split' ? '' : ' Tap a circle for − or +.'}</div>
       <div class="stpad">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(n => `<button class="key" data-n="${n}">${n}</button>`).join('')}<button class="key" data-n="del">⌫</button><button class="key" data-n="nx">➜</button></div>
       <div class="row"><button class="next" id="stchk">Check ✓</button><button class="next alt" id="stshow" hidden>Show me</button></div></div>`;
+    const sc = blockScene($('#anim'), id, p);
+    $('#anim').style.display = 'none';               // gọn màn hình: cảnh động chỉ mở khi xem
+    const watch = () => Reader.toggle($('#stwatch'), async alive => { $('#anim').style.display = ''; await sc.play(alive, t => { $('#stcap').textContent = t; }); });
+    $('#stwatch').onclick = () => { if (!done) helped = true; watch(); };        // xem trước khi trả lời = được trợ giúp
     const blanks = [...stage.querySelectorAll('.blk')];
     const select = k => { cur = k; blanks.forEach(b => b.classList.toggle('on', b.dataset.k === k)); };
     const paint = () => { blanks.forEach(b => { b.textContent = v[b.dataset.k] ?? ''; }); stage.querySelectorAll('.sgn').forEach(b => { b.textContent = v[b.dataset.s] || ''; }); };
@@ -122,13 +138,13 @@ function strategyProblem(id, p, i) {
     $('#stchk').onclick = () => {
       const bad = S_.check(p, v), keys = Object.keys(bad);
       stage.querySelectorAll('.blk,.sgn').forEach(e => { const k = e.dataset.k || e.dataset.s; e.classList.toggle('bad', k in bad); e.classList.toggle('good', !(k in bad)); });
-      if (!keys.length) { sfx.ok(); burst($('#stchk')); $('#stfb').textContent = tries ? 'You fixed it! 👏' : 'Great! 🌟'; blanks.forEach(b => b.classList.remove('on')); return finish(!tries); }
+      if (!keys.length) { sfx.ok(); burst($('#stchk')); $('#stfb').textContent = tries ? 'You fixed it! 👏' : helped ? 'Right! Now try one without watching. 👍' : 'Great! 🌟'; blanks.forEach(b => b.classList.remove('on')); finish(!tries && !helped); $('#anim').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); watch(); return; }
       tries++; sfx.no(); const st = stratState(id); if (tries === 1) { new Set(keys.map(k => S_.steps[k])).forEach(s => { st.errors[s] = (st.errors[s] || 0) + 1; }); save(); }
       const order = [...stage.querySelectorAll('.blk,.sgn')].map(e => e.dataset.k || e.dataset.s), k0 = order.find(k => k in bad);
       $('#stfb').textContent = '💡 ' + bad[k0]; if (blanks.some(b => b.dataset.k === k0)) select(k0);
       if (tries >= 2) $('#stshow').hidden = false;
     };
-    $('#stshow').onclick = () => { Object.assign(v, S_.solve(p)); paint(); stage.querySelectorAll('.blk,.sgn').forEach(e => { e.classList.remove('bad', 'on'); e.classList.add('good'); }); $('#stfb').textContent = 'Look at each step. You can do the next one!'; finish(false); };
+    $('#stshow').onclick = () => { Object.assign(v, S_.solve(p)); paint(); stage.querySelectorAll('.blk,.sgn').forEach(e => { e.classList.remove('bad', 'on'); e.classList.add('good'); }); $('#stfb').textContent = 'Look at each step. You can do the next one!'; finish(false); $('#anim').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); watch(); };
     $('#stsay').onclick = () => Reader.toggle($('#stsay'), () => speak(S_.text(p).replace('+', ' plus ').replace('−', ' minus ') + '. ' + S_.sub, .85));
     select(blanks[0].dataset.k); paint();
   });
