@@ -70,12 +70,25 @@ const Store = (() => {
     if (files.length) setTimeout(() => files.reduce((p, f) => p.then(() => fetch(f).catch(() => { })), Promise.resolve()), 4000);
   }
 
+  // Chỉ phát MỘT âm thanh một lúc; có thể tạm dừng / dừng (Reader trong shared.js điều khiển)
+  let cur = null, seq = 0;
+  function stopAudio() { seq++; if (cur) { const c = cur; cur = null; c.a.pause(); c.res(true); } }     // coi như xong: không rơi sang giọng máy
+  const isPaused = () => typeof Reader !== 'undefined' && Reader.paused;
+  function playUrl(u) {
+    return new Promise(res => {
+      const a = new Audio(u), me = { a, res }; cur = me;
+      const end = v => { if (cur === me) cur = null; res(v); };
+      a.onended = () => end(true); a.onerror = () => end(false);
+      if (!isPaused()) a.play().catch(() => end(false));
+    });
+  }
+
   // phát bản ghi từ gói server: tải về thành blob rồi phát (Safari cần cách này để phát offline)
-  async function packPlay(key) {
+  async function packPlay(key, s) {
     const f = packUrl[key]; if (!f) return false;
     try {
       if (!packBlob[key]) packBlob[key] = URL.createObjectURL(await (await fetch(f)).blob());
-      return await new Promise(r => { const a = new Audio(packBlob[key]); a.onended = () => r(true); a.onerror = () => r(false); a.play().catch(() => r(false)); });
+      return s !== seq ? true : await playUrl(packBlob[key]);       // đã bấm dừng trong lúc tải thì không phát nữa
     } catch { return false; }
   }
 
@@ -102,11 +115,12 @@ const Store = (() => {
     getBlob: key => tx('readonly', s => s.get(key)),
     // Phát bản ghi; trả về true nếu đã phát, false nếu không có/ lỗi (để app dùng giọng máy)
     play(key) {
-      return new Promise(res => {
-        const u = urls[key]; if (!u) return packPlay(key).then(res);
-        const a = new Audio(u); a.onended = () => res(true); a.onerror = () => res(false);
-        a.play().catch(() => res(false));
-      });
+      if (!urls[key] && !packUrl[key]) return Promise.resolve(false);
+      stopAudio();
+      return urls[key] ? playUrl(urls[key]) : packPlay(key, seq);
     },
+    stopAudio,
+    pauseAudio() { if (cur) cur.a.pause(); },
+    resumeAudio() { if (cur) cur.a.play().catch(() => { }); },
   };
 })();

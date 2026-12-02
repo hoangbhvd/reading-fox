@@ -17,7 +17,7 @@ async function saveToGallery(blob, msgEl) {
   } catch { if (msgEl) msgEl.textContent = 'Could not save here (private browsing?)'; }
 }
 // đọc từng câu bằng giọng AI đã có trong gói, nếu thiếu thì giọng máy
-async function sayLine(t) { for (const s of splitSents(t)) if (!(await Store.play(sentKey(s)))) await speak(s, .85); }
+async function sayLine(t, alive = async () => true) { for (const s of splitSents(t)) { if (!(await alive())) return; if (!(await Store.play(sentKey(s))) && (await alive())) await speak(s, .85); } }
 const pic = key => Store.url('db:' + key) ? `<img class="bkimg" src="${Store.url('db:' + key)}" alt="">` : '<div class="bkmiss">🖼️<small>Picture not on this device</small></div>';
 
 function drawingHome() {
@@ -45,7 +45,7 @@ function lessonIntro(L) {
   setTop({ back: true, icon: '⬅', onBack: drawingHome }); const W = wordsOf(L);
   stage.innerHTML = `<div class="card dpaper"><div class="em huge">${L.icon}</div><h2>${escH(L.title)}</h2><p><b>Goal:</b> ${escH(L.goal)}</p><p class="hint"><b>You need:</b> ${escH(L.tools)}</p>
     <h3>New words</h3>${wordCards(W)}<div class="drow"><button class="dbtn on" id="lgo">✏️ Start ➜</button></div></div>`;
-  wireCards(W); $('#lgo').onclick = () => lessonStep(L, 0); sayLine(L.goal);
+  wireCards(W); $('#lgo').onclick = () => lessonStep(L, 0); Reader.once(alive => sayLine(L.goal, alive));
 }
 function lessonStep(L, k) {
   const N = L.steps.length, st = L.steps[k], W = wordsOf(L);
@@ -54,7 +54,8 @@ function lessonStep(L, k) {
   stage.innerHTML = `<div class="card dpaper"><small>Step ${k + 1} of ${N}</small><div class="pwrap">${pic(st.img)}</div>
     <div class="dprompt"><b>${h}</b> <button class="dbtn" id="dsay" aria-label="Listen">🔊</button></div><div class="dhint" id="dhint"></div>
     <div class="drow">${k ? '<button class="dbtn" id="pprev">⬅ Back</button>' : ''}<button class="dbtn on" id="pnext">${k + 1 < N ? 'I drew it! Next ➜' : 'I drew it! ✓'}</button></div></div>`;
-  $('#dsay').onclick = () => sayLine(st.t); sayLine(st.t);
+  const say = () => Reader.toggle($('#dsay'), alive => sayLine(st.t, alive));
+  $('#dsay').onclick = say; say();
   stage.querySelectorAll('.vw').forEach(u => u.onclick = () => { const w = W[u.dataset.i]; speak(w.word, .8); $('#dhint').innerHTML = `${w.emoji} <b>${escH(w.word)}</b> = ${escH(w.vi)}`; });
   if (k) $('#pprev').onclick = () => lessonStep(L, k - 1);
   $('#pnext').onclick = () => { if (k + 1 < N) lessonStep(L, k + 1); else lessonDone(L); };

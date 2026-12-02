@@ -47,6 +47,28 @@ function pickVoices() {
 }
 if (window.speechSynthesis) { pickVoices(); speechSynthesis.onvoiceschanged = pickVoices; }
 
+/* Nút loa: mỗi lần bấm chỉ đọc MỘT lượt (bấm nhiều không chồng tiếng); đang đọc thì nút thành ⏸ để tạm dừng, ▶️ để nghe tiếp.
+   run(alive): hàm đọc; gọi await alive() giữa các câu — nó chờ khi đang tạm dừng và trả false nếu đã bị dừng. */
+const Reader = (() => {
+  let gen = 0, paused = false, btn = null, label = '', waiters = [];
+  const wake = () => waiters.splice(0).forEach(f => f());
+  const restore = () => { if (btn) { btn.textContent = label; btn.classList.remove('playing'); btn = null; } };
+  function stop() { gen++; paused = false; wake(); Store.stopAudio(); window.speechSynthesis?.resume(); window.speechSynthesis?.cancel(); restore(); }
+  const gate = g => async () => { while (paused && g === gen) await new Promise(r => waiters.push(r)); return g === gen; };
+  function start(b, run) {
+    stop(); const g = gen;
+    if (b) { btn = b; label = b.textContent; b.textContent = '⏸'; b.classList.add('playing'); }
+    Promise.resolve(run(gate(g))).finally(() => { if (g === gen) { paused = false; restore(); } });
+  }
+  function toggle(b, run) {
+    if (btn !== b) return start(b, run);
+    paused = !paused;
+    if (paused) { Store.pauseAudio(); window.speechSynthesis?.pause(); b.textContent = '▶️'; }
+    else { b.textContent = '⏸'; Store.resumeAudio(); window.speechSynthesis?.resume(); wake(); }
+  }
+  return { toggle, once: run => start(null, run), stop, get paused() { return paused; } };
+})();
+
 // speak(text, rate, lang): lang mặc định tiếng Anh. Bản ghi âm cả từ (Store 'w:') chỉ áp dụng cho tiếng Anh.
 function speak(text, rate = .8, lang = 'en-US') {
   const word = text.trim().toLowerCase();
@@ -59,7 +81,8 @@ function speak(text, rate = .8, lang = 'en-US') {
     u.lang = lang; u.rate = rate; u.pitch = 1.05;
     u.onend = res; u.onerror = res;
     speechSynthesis.speak(u);
-    setTimeout(res, Math.min(4500, 900 + text.length * 130));
+    const guard = ms => setTimeout(() => (Reader.paused ? guard(600) : res()), ms);     // phòng khi onend không bắn; đang tạm dừng thì chờ
+    guard(Math.min(4500, 900 + text.length * 130));
   });
 }
 // Ưu tiên file thu âm audio/<âm>.mp3 nếu có, không thì dùng TTS
@@ -77,6 +100,7 @@ function soundFallback(g) {
 /* ---------- tiện ích giao diện ---------- */
 // onBack: hàm riêng cho nút quay lại (mặc định: tải lại trang → về đầu màn hình của môn đang học)
 function setTop({ back = false, progress = null, onBack = null, icon = '✕' } = {}) {
+  Reader.stop();                     // đổi màn hình thì ngừng đọc
   topbar.innerHTML = `
     <button class="icon-btn ${back ? '' : 'invisible'}" id="back" aria-label="Back">${icon}</button>
     <div class="bar ${progress === null ? 'invisible' : ''}"><i style="width:${(progress || 0) * 100}%"></i></div>

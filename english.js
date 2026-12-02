@@ -12,11 +12,11 @@ function closePop() { if (pop) { window.speechSynthesis?.cancel(); pop.remove();
 document.addEventListener('pointerdown', e => { if (pop && !pop.contains(e.target)) closePop(); });
 
 // phát một cụm: nếu cụm là từ thật thì đọc cả từ; có cách đọc đặc biệt (tion → shun) thì dùng; còn lại đọc nối các âm
-async function playChunk(c) {
+async function playChunk(c, alive = async () => true) {
   if (c.plural && c.t === 's') return playPart({ ...c.parts[0], pos: 'f' });     // s số nhiều: dùng bản ghi âm s cuối từ nếu có
   if (c.word) return speak(c.t, .8);
   if (c.say) return speak(c.say, .8);
-  for (const p of c.parts) { await playPart(p); await sleep(60); }
+  for (const p of c.parts) { if (!(await alive())) return; await playPart(p); await sleep(60); }
 }
 function explore(raw, anchor) {
   closePop();
@@ -51,12 +51,12 @@ function explore(raw, anchor) {
         ? `<div class="ex-parts chunks">${ch.map((c, i) => `<button class="part chunk" data-i="${i}"><span class="t">${c.t}</span></button>`).join('')}</div><p class="chint">Tap a chunk · 🔬 for each sound</p>`
         : `<div class="ex-parts" id="exp">${ps.map((p, i) => `<button class="part ${p.s === null ? 'silent' : ''}" data-i="${i}"><span class="t">${p.t}</span><small>${p.s === null ? 'silent' : p.s}</small></button>`).join('')}</div>${canChunk ? '<p class="chint">🧩 back to chunks</p>' : ''}`}`;
     $('#px', el).onclick = closePop;
-    $('#pall', el).onclick = () => speak(w, .8);
+    $('#pall', el).onclick = () => Reader.toggle($('#pall', el), () => speak(w, .8));
     const pm = $('#pmode', el); if (pm) pm.onclick = () => { mode = mode === 'chunk' ? 'sound' : 'chunk'; render(); place(); };
-    el.querySelectorAll('.part').forEach((b, k) => b.onclick = async () => { b.classList.add('lit'); await (mode === 'chunk' ? playChunk(ch[k]) : playPart(ps[k])); b.classList.remove('lit'); });
+    el.querySelectorAll('.part').forEach((b, k) => b.onclick = () => Reader.once(async alive => { el.querySelectorAll('.part.lit').forEach(x => x.classList.remove('lit')); b.classList.add('lit'); await (mode === 'chunk' ? playChunk(ch[k], alive) : playPart(ps[k])); b.classList.remove('lit'); }));
   };
   render(); place();
-  speak(w, .8);
+  Reader.once(() => speak(w, .8));       // chạm từ: dừng đoạn đang đọc, đọc từ này một lần
 }
 
 /* ---------- đoạn văn của mỗi unit: chạm từ để xem âm ---------- */
@@ -71,12 +71,14 @@ function storyHTML(text) {
 function wireStory(root) {
   root.querySelectorAll('.w').forEach(b => b.onclick = () => explore(b.textContent, b));
   const rd = $('#rd', root);
-  if (rd) rd.onclick = async () => {
+  if (rd) rd.onclick = () => Reader.toggle(rd, async alive => {
     closePop();
     for (const sen of root.querySelectorAll('.sent')) {
-      sen.classList.add('lit'); if (!(await Store.play(sentKey(sen.textContent)))) await speak(sen.textContent, .75); sen.classList.remove('lit');
+      if (!(await alive())) break;
+      sen.classList.add('lit'); if (!(await Store.play(sentKey(sen.textContent))) && (await alive())) await speak(sen.textContent, .75); sen.classList.remove('lit');
     }
-  };
+    root.querySelectorAll('.sent.lit').forEach(x => x.classList.remove('lit'));
+  });
 }
 // Đọc thử cả đoạn bằng mic (nhận giọng nói liên tục); từ nào nghe được sẽ được tô xanh
 function listenLong(onText) {
@@ -119,12 +121,13 @@ function storyScreen(title, text, sid, imgId, book) {
   let p = 0, starred = false;
   const reward = () => { if (starred) return; starred = true; sfx.ok(); burst($('#sdone')); if (sid && !(S.read || {})[sid]) { S.read = { ...S.read, [sid]: true }; addStar(); save(); } else if (!sid) addStar(); };
   const showCover = () => {
+    Reader.stop();
     stage.innerHTML = `<div class="card bookcover"><div class="bk-wrap">${bookCoverHTML({ ...(book || {}), title }, true)}</div>
       <p class="hint">${pages.length} ${pages.length > 1 ? 'pages' : 'page'}</p><button class="next" id="open">Open the book 📖</button></div>`;
     $('#open').onclick = () => { p = 0; showPage(); }; speak(title, .8);
   };
   const showPage = () => {
-    closePop();
+    Reader.stop(); closePop();
     const last = p === pages.length - 1, img = imgId ? Store.url('si:' + imgId + ':' + p) : null;
     stage.innerHTML = `<div class="card bookcard"><div class="spread">
       <div class="bpage"><h2>${escH(title)}</h2>${img ? `<img class="spimg" src="${img}" alt="">` : ''}

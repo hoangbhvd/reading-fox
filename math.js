@@ -384,7 +384,7 @@ function mathAsk(q, ctx, n, total) {
     };
     stage.innerHTML = `<div class="card mq"><p class="hint">${prompt} <button class="round small say" id="msay" aria-label="Listen">🔊</button></p>
       <div class="mvis" id="mvis">${visHTML()}</div><div id="mans">${answerHTML()}</div><div class="mfb" id="mfb"></div></div>`;
-    setProgress(n / total); $('#msay').onclick = say; say();
+    setProgress(n / total); $('#msay').onclick = () => Reader.toggle($('#msay'), () => say()); say();
     const fb = t => { $('#mfb').textContent = t; };
     const finish = ok => {
       if (done) return; done = true;

@@ -156,7 +156,8 @@ function pianoAsk(q, ctx, n, total) {
       ${kbHTML ? `<div class="kbwrap" id="kbw">${kbHTML}</div>` : ''}<div class="mfb" id="mfb"></div></div>`;
     setProgress(n / total);
     const kb = $('#kbw'), fb = t => { $('#mfb').textContent = t; };
-    const playQ = () => q.play && q.play.forEach(([nt, ms]) => setTimeout(() => playNote(nt, 1.1), ms));
+    let busy = false;       // đang phát thì bấm thêm không chồng tiếng
+    const playQ = () => { if (!q.play || busy) return; busy = true; q.play.forEach(([nt, ms]) => setTimeout(() => playNote(nt, 1.1), ms)); setTimeout(() => { busy = false; }, Math.max(...q.play.map(p => p[1])) + 900); };
     if (q.play) { $('#psay').onclick = () => { ensureAudio(); playQ(); }; setTimeout(playQ, 350); }
     if (kb) { setKeyLabels(kb, q.labelFn || (() => '')); if (q.glow) glowKeys(kb, q.glow); }
     const targets = () => { const all = noteRange(q.kb[0], q.kb[1]); return q.type === 'tap' ? all.filter(q.accept) : []; };
