@@ -24,6 +24,8 @@ if (priv.size) {
   for (const k of privKeys) if (!pubKeys.has(k) && bk.clips[k]) { delete bk.clips[k]; nPriv++; }
   console.log(`Bỏ qua ${priv.size} sách riêng tư và ${nPriv} ảnh/giọng của chúng (không đưa lên web).`);
 }
+// Chỉ đưa lên web các loại dữ liệu học (âm, từ, ảnh từ, giọng câu, ảnh sách). Tranh vẽ và ảnh bài vẽ của bé (d:…) KHÔNG bao giờ lên web.
+for (const k of Object.keys(bk.clips || {})) if (!/^(g|p|w|i|t|si|sc):/.test(k)) delete bk.clips[k];
 let idx = { clips: {}, custom: {} };
 try { idx = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8')); } catch { }
 const EXT = { 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/aac': 'aac', 'audio/mpeg': 'mp3', 'audio/webm': 'webm', 'audio/ogg': 'ogg', 'audio/wav': 'wav', 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'video/mp4': 'm4a', 'video/webm': 'webm' };
