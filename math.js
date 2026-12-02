@@ -468,11 +468,11 @@ function mathHome() {
   setTop({ back: true, icon: '⬅', onBack: () => goto('') });
   stage.innerHTML = `<div class="home">
     <div class="hero"><div class="fox pic">${MASCOT}</div><div><h1>${T.title}</h1><p>${T.pick}</p></div></div>
-    <div class="tl-row mhead"><button class="next alt" id="mtrain">🎯 Skill Trainer</button><button class="next alt" id="mtools">🧰 Interactive Tools</button></div>
+    <div class="tl-row mhead"><button class="next alt" id="mstrat">🧩 Strategy Practice</button><button class="next alt" id="mtrain">🎯 Skill Trainer</button><button class="next alt" id="mtools">🧰 Interactive Tools</button></div>
     <div class="munits">${MUNITS.map(u => { const r = st.levels[u.id]; return `<button class="mu ${r?.done ? 'done' : ''}" data-id="${u.id}">
       <span class="mi">${r?.done ? u.sticker : u.icon}</span><span class="mn">${u.id === 16 ? 'Review' : 'Chapter ' + u.id}</span><b>${T.units[u.id - 1]}</b>${r ? `<small>${r.best}%</small>` : ''}</button>`; }).join('')}</div></div>`;
   stage.querySelectorAll('.mu').forEach(b => b.onclick = () => mathLesson(MUNITS[b.dataset.id - 1]));
-  $('#mtools').onclick = mathTools; $('#mtrain').onclick = skillHome;
+  $('#mstrat').onclick = strategyHome; $('#mtools').onclick = mathTools; $('#mtrain').onclick = skillHome;
 }
 
 function mathReport() {
@@ -481,7 +481,7 @@ function mathReport() {
     <li>🔁 Phép tính (≤ 20) đang chờ ôn tập: <b>${due}</b></li>
     <li>🎯 Skill Trainer: <b>${typeof SK_ALL !== 'undefined' ? SK_ALL.filter(k => st.skills?.[k.id]?.done).length : 0} / ${typeof SK_ALL !== 'undefined' ? SK_ALL.length : 0}</b> kỹ năng đã mastered</li>
     ${MUNITS.map(u => { const r = st.levels[u.id]; return `<li>${u.id === 16 ? 'Mixed Review' : 'Chapter ' + u.id}: ${T.units[u.id - 1]}: ${r ? `đã học ${r.plays} lần, chính xác cao nhất <b>${r.best}%</b> ${r.done ? '✅' : ''}` : 'chưa học'}</li>`; }).join('')}
-    </ul><p class="note">Mỗi bài 12 câu bằng tiếng Anh, thuật ngữ như sách giáo khoa Mỹ; đạt ≥ 75% chính xác (không tính câu có gợi ý) thì bài được đánh dấu hoàn thành. Tên và thứ tự 15 chương theo mục lục sách Big Ideas Math Grade 2 do phụ huynh cung cấp; nội dung câu hỏi do ứng dụng soạn (không sao chép từ sách).</p>`;
+    </ul>${typeof strategyReport === 'function' ? strategyReport() : ''}<p class="note">Mỗi bài 12 câu bằng tiếng Anh, thuật ngữ như sách giáo khoa Mỹ; đạt ≥ 75% chính xác (không tính câu có gợi ý) thì bài được đánh dấu hoàn thành. Tên và thứ tự 15 chương theo mục lục sách Big Ideas Math Grade 2 do phụ huynh cung cấp; nội dung câu hỏi do ứng dụng soạn (không sao chép từ sách).</p>`;
 }
 
 registerSubject({ id: 'math', name: 'Math', icon: '➕', color: '#6fb7ff', ready: true, start: mathHome, report: mathReport });

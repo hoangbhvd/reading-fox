@@ -328,3 +328,21 @@ button.dsw.on { box-shadow: 0 0 0 5px var(--ink); transform: scale(1.12); }
 .bkimg{display:block;width:100%;max-height:52vh;object-fit:contain;background:#fff;border-radius:14px}.bkmiss{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:64px;padding:24px}.bkmiss small{font-size:15px;opacity:.6}
 
 .round.playing,.pbtn.playing,.dbtn.playing{background:#ffb84d;box-shadow:0 0 0 4px rgba(255,184,77,.35)}
+
+/* Strategy Practice */
+.stcard{gap:10px}.stbig{font-size:46px;font-weight:700}
+.stv{display:flex;gap:26px;align-items:center;justify-content:center;transform:scale(.8);margin:-8px 0}.stop{font-size:34px}
+.stg b{white-space:nowrap}
+.stg{display:grid;grid-template-columns:auto auto auto auto;gap:8px 28px;justify-content:center;align-items:center;font-size:40px}
+.stg span{display:flex;gap:6px;align-items:center;justify-content:center}
+.stl{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:center;font-size:38px}
+.blk{min-width:82px;height:64px;border-radius:14px;border:3px solid #cdbfa6;background:#fffdf7;font:inherit;font-size:34px;font-weight:700;cursor:pointer;padding:0 8px}
+.sgn{width:56px;height:56px;border-radius:50%;border:3px solid #cdbfa6;background:#fffdf7;font:inherit;font-size:32px;font-weight:700;cursor:pointer;line-height:1}
+.blk.on{border-color:#ff9f1c;box-shadow:0 0 0 4px rgba(255,159,28,.3)}
+.blk.good,.sgn.good{border-color:#3fbf7f;background:#ecfbf3}.blk.bad,.sgn.bad{border-color:#ef5b5b;background:#fff0f0}
+.starrow{display:inline-flex;gap:8px;align-items:center;justify-content:center;font-size:30px}.starrow small{font-size:15px;opacity:.65}
+.stsp{display:inline-block;position:relative;text-align:center}.stsp em{display:block;font-style:normal;font-size:22px;line-height:1;opacity:.6}
+.stv2{font-size:22px;opacity:.6;line-height:1;margin-right:90px}
+.stpad{display:grid;grid-template-columns:repeat(6,minmax(48px,68px));gap:8px;justify-content:center}
+.stpad .key{height:54px;border-radius:14px;border:0;background:#ffe6bd;font:inherit;font-size:26px;font-weight:700;box-shadow:0 4px 0 #f2cf9a;cursor:pointer}
+@media (max-width:600px){.stg,.stl{font-size:28px}.stg{gap:6px 10px}.blk{min-width:62px;height:52px;font-size:26px}.sgn{width:44px;height:44px;font-size:26px}}
