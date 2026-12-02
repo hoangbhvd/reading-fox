@@ -2,7 +2,7 @@
 /* Khung ứng dụng: màn hình chọn môn, định tuyến theo #/<môn>, màn Phụ huynh, khởi động.
    Mỗi môn nằm trong file riêng (english.js, math.js, vietnamese.js, drawing.js, piano.js) và tự đăng ký bằng registerSubject. */
 
-const SUBJECT_ORDER = ['english', 'math', 'vietnamese', 'drawing', 'piano'];
+const SUBJECT_ORDER = ['exam', 'english', 'math', 'vietnamese', 'drawing', 'piano'];
 const subjectList = () => [...SUBJECTS].sort((a, b) => SUBJECT_ORDER.indexOf(a.id) - SUBJECT_ORDER.indexOf(b.id));
 
 function hub() {

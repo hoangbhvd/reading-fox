@@ -74,21 +74,26 @@ const Store = (() => {
   let cur = null, seq = 0;
   function stopAudio() { seq++; if (cur) { const c = cur; cur = null; c.a.pause(); c.res(true); } }     // coi như xong: không rơi sang giọng máy
   const isPaused = () => typeof Reader !== 'undefined' && Reader.paused;
+  // dùng lại MỘT thẻ audio: Safari trên iPad chỉ cho thẻ đã được "mở khoá" bằng một lần chạm phát tiếp các câu sau
+  const player = typeof Audio === 'undefined' ? null : new Audio();
+  const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+  if (typeof addEventListener === 'function' && player) addEventListener('pointerdown', () => { if (!cur) { player.src = SILENT; player.play().catch(() => { }); } }, { once: true, capture: true });
   function playUrl(u) {
     return new Promise(res => {
-      const a = new Audio(u), me = { a, res }; cur = me;
-      const end = v => { if (cur === me) cur = null; res(v); };
+      const a = player, me = { a, res }; cur = me;
+      const end = v => { if (cur === me) { cur = null; res(v); } };
       a.onended = () => end(true); a.onerror = () => end(false);
+      a.src = u;
       if (!isPaused()) a.play().catch(() => end(false));
     });
   }
 
   // phát bản ghi từ gói server: tải về thành blob rồi phát (Safari cần cách này để phát offline)
-  async function packPlay(key, s) {
-    const f = packUrl[key]; if (!f) return false;
+  async function filePlay(f, s) {
+    if (!f) return false;
     try {
-      if (!packBlob[key]) packBlob[key] = URL.createObjectURL(await (await fetch(f)).blob());
-      return s !== seq ? true : await playUrl(packBlob[key]);       // đã bấm dừng trong lúc tải thì không phát nữa
+      if (!packBlob[f]) { const r = await fetch(f); if (!r.ok) return false; packBlob[f] = URL.createObjectURL(await r.blob()); }
+      return s !== seq ? true : await playUrl(packBlob[f]);       // đã bấm dừng trong lúc tải thì không phát nữa
     } catch { return false; }
   }
 
@@ -117,7 +122,11 @@ const Store = (() => {
     play(key) {
       if (!urls[key] && !packUrl[key]) return Promise.resolve(false);
       stopAudio();
-      return urls[key] ? playUrl(urls[key]) : packPlay(key, seq);
+      return urls[key] ? playUrl(urls[key]) : filePlay(packUrl[key], seq);
+    },
+    playFile(f) {
+      stopAudio();
+      return filePlay(f, seq);
     },
     stopAudio,
     pauseAudio() { if (cur) cur.a.pause(); },

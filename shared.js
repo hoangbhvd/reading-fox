@@ -69,10 +69,35 @@ const Reader = (() => {
   return { toggle, once: run => start(null, run), stop, get paused() { return paused; } };
 })();
 
+/* Giọng AI tạo sẵn (voice/<mã>.mp3, tạo bằng tools/tts-exam.py). Mã tính từ ngôn ngữ + nguyên văn câu (giữ cả số và dấu). */
+const VoiceAI = (() => {
+  let have = new Set(), fetched = false;
+  const norm = t => String(t).replace(/\s+/g, ' ').trim();
+  const key = (text, lang) => {
+    const s = lang.slice(0, 2) + '|' + norm(text);
+    let a = 0x811c9dc5, b = 0x1000193;
+    for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = Math.imul(b ^ c, 2246822519); }
+    return (a >>> 0).toString(16).padStart(8, '0') + (b >>> 0).toString(16).padStart(8, '0');
+  };
+  const ready = typeof fetch === 'function' && typeof location !== 'undefined'
+    ? fetch('voice/index.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(j => { if (j) have = new Set(j.keys); }).catch(() => { }) : Promise.resolve();
+  return {
+    key, ready,
+    file: (text, lang) => { const k = key(text, lang); return have.has(k) ? `voice/${k}.mp3` : null; },
+    // tải sẵn ở nền để dùng được khi không có mạng (service worker lưu lại)
+    prefetch() { if (fetched) return; fetched = true; ready.then(async () => { for (const k of have) { try { await fetch(`voice/${k}.mp3`); } catch { fetched = false; return; } } }); }
+  };
+})();
+
 // speak(text, rate, lang): lang mặc định tiếng Anh. Bản ghi âm cả từ (Store 'w:') chỉ áp dụng cho tiếng Anh.
 function speak(text, rate = .8, lang = 'en-US') {
   const word = text.trim().toLowerCase();
   if (lang === 'en-US' && /^[a-z']+$/.test(word) && Store.has('w:' + word)) return Store.play('w:' + word).then(() => { });
+  const ai = VoiceAI.file(text, lang);
+  if (ai) { window.speechSynthesis?.cancel(); return Store.playFile(ai).then(ok => ok ? undefined : deviceSpeak(text, rate, lang)); }
+  return deviceSpeak(text, rate, lang);
+}
+function deviceSpeak(text, rate, lang) {
   return new Promise(res => {
     if (!window.speechSynthesis) return setTimeout(res, 300);
     speechSynthesis.cancel();
@@ -82,7 +107,7 @@ function speak(text, rate = .8, lang = 'en-US') {
     u.onend = res; u.onerror = res;
     speechSynthesis.speak(u);
     const guard = ms => setTimeout(() => (Reader.paused ? guard(600) : res()), ms);     // phòng khi onend không bắn; đang tạm dừng thì chờ
-    guard(Math.min(4500, 900 + text.length * 130));
+    guard(Math.min(lang === 'en-US' ? 4500 : 12000, 900 + text.length * 130));
   });
 }
 // Ưu tiên file thu âm audio/<âm>.mp3 nếu có, không thì dùng TTS
