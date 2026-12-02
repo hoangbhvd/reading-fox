@@ -26,6 +26,11 @@ if (priv.size) {
 }
 // Chỉ đưa lên web các loại dữ liệu học (âm, từ, ảnh từ, giọng câu, ảnh sách). Tranh vẽ và ảnh bài vẽ của bé (d:…) KHÔNG bao giờ lên web.
 for (const k of Object.keys(bk.clips || {})) if (!/^(g|p|w|i|t|si|sc):/.test(k)) delete bk.clips[k];
+if (bk.custom?.artCourse) {   // giáo án vẽ (biên soạn từ ebook của phụ huynh): giữ riêng, không lên web
+  const sk = t => 't:' + t.toLowerCase().replace(/[^a-z' ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  for (const p of bk.custom.artCourse.parts) for (const l of p.lessons) for (const t of [l.goal, ...l.steps.map(s => s.t)]) t.replace(/[^.!?]+[.!?]*"?\s*/g, m => { if (m.trim()) delete bk.clips[sk(m.trim())]; return m; });
+  delete bk.custom.artCourse;
+}
 let idx = { clips: {}, custom: {} };
 try { idx = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8')); } catch { }
 const EXT = { 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/aac': 'aac', 'audio/mpeg': 'mp3', 'audio/webm': 'webm', 'audio/ogg': 'ogg', 'audio/wav': 'wav', 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'video/mp4': 'm4a', 'video/webm': 'webm' };

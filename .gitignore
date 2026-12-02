@@ -4,3 +4,4 @@
 .autopublish-state
 _import/
 books-*.json
+private/

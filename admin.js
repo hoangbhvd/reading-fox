@@ -538,10 +538,10 @@ function renderBackup() {
       if (j.kind !== 'reading-fox-books') throw new Error('Đây không phải gói sách');
       const c = Store.custom(), list = [...(c.myStories || [])];
       for (const st of j.stories || []) { const i = list.findIndex(x => x.id === st.id); if (i >= 0) list[i] = st; else list.push(st); }
-      c.myStories = list; Store.saveCustom(c);
+      c.myStories = list; if (j.artCourse) c.artCourse = j.artCourse; Store.saveCustom(c);
       const ks = Object.keys(j.clips || {}); let n = 0;
       for (const k of ks) { await Store.putClip(k, await (await fetch(j.clips[k])).blob()); if (++n % 20 === 0) M.textContent = `Đang nhập ảnh ${n}/${ks.length}…`; }
-      renderBackup(); $('#bmsg2').textContent = `✓ Đã nhập ${(j.stories || []).length} sách, ${ks.length} ảnh`;
+      renderBackup(); $('#bmsg2').textContent = `✓ Đã nhập ${j.artCourse ? 'giáo án vẽ, ' : ''}${(j.stories || []).length} sách, ${ks.length} tệp ảnh/giọng`;
     } catch (err) { alert('Không nhập được: ' + err.message); M.textContent = ''; }
   };
   $('#imp').onchange = async e => {
