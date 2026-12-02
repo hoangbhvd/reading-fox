@@ -77,7 +77,7 @@ function syllables(w, cmuV) {                               // chia MỘT từ (
   // đuôi từ loại (-ing, -er(s), -ed, -est, -ly, -ful, -less, -ness, -ment): tách riêng khi phần gốc là từ quen
   // -ing / -ed gần như luôn là đuôi: tách cả khi phần gốc chưa có trong danh sách (twist|ing, count|ed), miễn là phần gốc còn nguyên âm
   const generic = (S) => (S === 'ing' || S === 'ed') && L - S.length >= 3 && /[aeiouy]/.test(w.slice(0, -S.length - (/(.)\1(ing|ed)$/.test(w) ? 1 : 0)));
-  for (const S of ['ing', 'ers', 'er', 'ed', 'est', 'ly', 'ful', 'less', 'ness', 'ment']) {
+  for (const S of ['ing', 'er', 'ed', 'est', 'ly', 'ful', 'less', 'ness', 'ment']) {
     if (!w.endsWith(S) || L - S.length < 3) continue;
     const base = w.slice(0, -S.length);
     if (generic(S) && !knownBase(base) && !knownBase(base + 'e') && !(/(.)\1$/.test(base) && knownBase(base.slice(0, -1)))) {
@@ -165,8 +165,20 @@ function syllables(w, cmuV) {                               // chia MỘT từ (
   for (let q = 1; q < out.length; q++) if (/^(io|ia|iou)/.test(out[q]) && out[q - 1].length > 1 && /[tcsxg]$/.test(out[q - 1])) { out[q] = out[q - 1].slice(-1) + out[q]; out[q - 1] = out[q - 1].slice(0, -1); }
   return out;
 }
+// s / es chỉ số nhiều (hoặc động từ ngôi thứ ba) luôn tách riêng thành một cụm: fighter|s, book|s, glass|es
+const NOT_PLURAL = new Set('news always sometimes does goes says yes his hers ours yours theirs its was has gas bus plus lens perhaps series species across this thus us is as'.split(' '));
+const pluralBase = w => {
+  if (NOT_PLURAL.has(w) || w.length < 4 || /(ss|us|is|ous)$/.test(w) || !w.endsWith('s')) return null;
+  if (w === 'buses' || w === 'gases') return [w.slice(0, -2), 'es'];
+  if (/(ss|x|zz|ch|sh)es$/.test(w) && w.length > 4) return [w.slice(0, -2), 'es'];               // glass|es, box|es, watch|es
+  if (/oes$/.test(w) && w.length > 5) return [w.slice(0, -2), 'es'];                              // tomato|es, potato|es
+  if (/ies$/.test(w)) return null;                                                                 // babies: giữ trong cụm cuối
+  return [w.slice(0, -1), 's'];                                                                    // game|s, lemon|s, horse|s
+};
 function chunkWord(raw) {
   const w = cleanWord(raw); if (!w) return [];
+  const pl = !/'/.test(w) && pluralBase(w);
+  if (pl && pl[1]) { const base = chunkWord(pl[0]); return [...base, { t: pl[1], say: pl[1] === 's' ? 'sss' : 'iz', word: false, parts: wordParts(pl[1]), plural: true }]; }
   let pieces;
   if (/'/.test(w)) pieces = [w];
   else {

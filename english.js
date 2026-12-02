@@ -13,6 +13,7 @@ document.addEventListener('pointerdown', e => { if (pop && !pop.contains(e.targe
 
 // phát một cụm: nếu cụm là từ thật thì đọc cả từ; có cách đọc đặc biệt (tion → shun) thì dùng; còn lại đọc nối các âm
 async function playChunk(c) {
+  if (c.plural && c.t === 's') return playPart({ ...c.parts[0], pos: 'f' });     // s số nhiều: dùng bản ghi âm s cuối từ nếu có
   if (c.word) return speak(c.t, .8);
   if (c.say) return speak(c.say, .8);
   for (const p of c.parts) { await playPart(p); await sleep(60); }
