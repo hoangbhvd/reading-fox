@@ -4,7 +4,8 @@
    + ôn tập giãn cách (Leitner). Dữ liệu: data.js, top1000.js, core.js, store.js. Trang admin: admin.html. */
 
 /* ---------- tách từ thành các phần, mỗi phần có âm riêng (popup nhỏ gắn vào từ) ---------- */
-const playPart = p => p.s === null ? sleep(350) : Store.play(p.key).then(ok => ok || (p.g ? soundFallback(p.g) : speak(p.s, .6)));
+// Ưu tiên bản ghi riêng theo vị trí (đầu/cuối từ), rồi bản ghi chung của âm, rồi giọng máy
+const playPart = p => p.s === null ? sleep(350) : Store.play(posKey(p.key, p.pos)).then(ok => ok || (p.pos !== 'm' && Store.play(p.key))).then(ok => ok || (p.g ? soundFallback(p.g) : speak(p.s, .6)));
 
 let pop = null;
 function closePop() { if (pop) { window.speechSynthesis?.cancel(); pop.remove(); pop = null; } }
@@ -91,7 +92,7 @@ function levelWords(R) {
   stage.querySelectorAll('.chip').forEach(c => c.onclick = () => explore(c.dataset.w, c));
 }
 
-function storyScreen(title, text) {
+function storyScreen(title, text, sid) {
   setTop({ back: true });
   const canMic = !!(window.SpeechRecognition || window.webkitSpeechRecognition);
   stage.innerHTML = `<div class="card"><h2>${escH(title)}</h2>
@@ -103,7 +104,7 @@ function storyScreen(title, text) {
   wireStory(stage);
   const words = [...stage.querySelectorAll('.w')], targets = words.map(b => cleanWord(b.textContent));
   let starred = false;
-  const reward = () => { if (starred) return; starred = true; sfx.ok(); burst($('#sdone')); addStar(); };
+  const reward = () => { if (starred) return; starred = true; sfx.ok(); burst($('#sdone')); if (sid && !(S.read || {})[sid]) { S.read = { ...S.read, [sid]: true }; addStar(); save(); } else if (!sid) addStar(); };
   $('#sdone').onclick = () => { reward(); $('#fb').textContent = 'Great reading! 🌟'; };
   const mic = $('#mic');
   if (mic) {
@@ -361,36 +362,34 @@ async function finish(L, ctx) {
 
 /* ---------- màn hình của môn Tiếng Anh ---------- */
 const myStories = () => Store.custom().myStories || [];
+const firstSent = t => { const m = (t || '').trim().match(/^[^.!?]+[.!?]?/); return m ? m[0].trim() : ''; };
+// Danh sách bài đọc: các đoạn của từng level + đoạn bạn thêm trong trang Ghi âm (tự xuất hiện)
+const storyList = () => [
+  ...READING_LEVELS.flatMap(R => R.units.filter(id => STORIES[id]).map(id => ({ id: 's' + id, group: 'Level ' + R.id, title: 'Level ' + unitCode(id), text: STORIES[id], icon: LEVELS[id - 1].sticker || '📖' }))),
+  ...myStories().map(st => ({ id: 'c' + st.id, group: '📚 My stories', title: st.title, text: st.text, icon: '📖' })),
+];
 function englishHome() {
   setTop({ back: true, icon: '⬅', onBack: () => goto('') });
+  const list = storyList(), groups = [...new Set(list.map(x => x.group))], rd = S.read || {};
+  const card = x => `<button class="mu ${rd[x.id] ? 'done' : ''}" data-sid="${escH(x.id)}"><span class="mi">${x.icon}</span><b>${escH(x.title)}</b><small>${escH(firstSent(x.text))}</small>${rd[x.id] ? '<small>✅ read</small>' : ''}</button>`;
   stage.innerHTML = `<div class="home">
-    <div class="hero"><div class="fox">🦊</div><div><h1>English</h1><p>Pick your reading level!</p></div></div>
-    <div class="levels">${READING_LEVELS.map(R => `<div class="rl"><div class="badge">${R.id}</div>
-      <div class="path">${R.units.map(id => {
-    const L = LEVELS[id - 1], done = S.levels[id]?.done;
-    return `<div class="unit"><button class="node ${done ? 'done' : ''}" data-id="${id}">
-          <span class="num">${done ? L.sticker : unitCode(id)}</span><span class="letters">${L.graphemes.join(' ')}</span></button>
-          <button class="mini" data-words="${id}" aria-label="Story">📖 Story</button></div>`;
-  }).join('')}</div><button class="mini wbtn" data-lw="${R.id}">🔤 Words<br><small>${R.units.reduce((n, id) => n + LEVELS[id - 1].words.length, 0) + levelWordSets(R).heart.length}</small></button></div>`).join('')}
-      ${myStories().length ? `<div class="rl"><div class="badge">📚</div><div class="path">${myStories().map(st => `<button class="node" data-cs="${escH(st.id)}"><span class="num">📖</span><span class="letters">${escH(st.title)}</span></button>`).join('')}</div></div>` : ''}</div>
+    <div class="hero"><div class="fox">🦊</div><div><h1>English</h1><p>Pick a story to read!</p></div></div>
+    ${groups.map(g => `<h2 class="dlv">${escH(g)}</h2><div class="munits">${list.filter(x => x.group === g).map(card).join('')}</div>`).join('')}
     <button class="scan-btn" id="scan">📷 Read my own book</button></div>`;
-  stage.querySelectorAll('.node').forEach(n => n.onclick = () => { setTop({ back: true, progress: 0 }); lesson(LEVELS[n.dataset.id - 1]); });
-  stage.querySelectorAll('.mini').forEach(n => n.onclick = () => { const L = LEVELS[n.dataset.words - 1]; storyScreen('Story · Level ' + unitCode(L.id), STORIES[L.id]); });
-  stage.querySelectorAll('.wbtn').forEach(n => n.onclick = () => levelWords(READING_LEVELS.find(R => R.id === n.dataset.lw)));
-  stage.querySelectorAll('[data-cs]').forEach(n => n.onclick = () => { const st = myStories().find(x => x.id === n.dataset.cs); if (st) storyScreen(st.title, st.text); });
+  stage.querySelectorAll('[data-sid]').forEach(n => n.onclick = () => { const x = list.find(y => y.id === n.dataset.sid); if (x) storyScreen(x.title, x.text, x.id); });
   $('#scan').onclick = scanScreen;
 }
 
 // Phần của môn này trong màn Phụ huynh
 function englishReport() {
-  const due = Object.values(S.review).filter(r => r.due <= Date.now()).length;
+  const list = storyList(), n = list.filter(x => (S.read || {})[x.id]).length;
   return `<h3>🔤 English</h3><ul class="stats">
-      <li>🔁 Mục đang chờ ôn tập: <b>${due}</b></li>
-      ${LEVELS.map(L => { const r = S.levels[L.id]; return `<li>Level ${unitCode(L.id)} (${L.graphemes.join(' ')}): ${r ? `đã học ${r.plays} lần, chính xác cao nhất <b>${r.best}%</b> ${r.done ? '✅' : ''}` : 'chưa học'}</li>`; }).join('')}
+      <li>📖 Bài đọc đã đọc xong: <b>${n}/${list.length}</b></li>
+      ${list.filter(x => (S.read || {})[x.id]).slice(-5).map(x => `<li>✅ ${escH(x.title)}</li>`).join('')}
     </ul>
-    <p class="note">Bé có thể chọn bất kỳ level nào; đạt ≥ 75% chính xác thì level được đánh dấu hoàn thành. Mỗi ngày nên học 1 bài (10–15 phút).<br>
-    Mẹo: thu âm giọng thật của bạn cho từng âm để phát âm chuẩn hơn giọng máy.</p>
-    <p class="note">Giọng đọc cả từ (nếu bạn tải từ Wikimedia) là giọng người thật của cộng đồng Wikimedia Commons / Wiktionary, giấy phép Creative Commons (CC BY hoặc CC BY-SA); tác giả từng file xem ở trang file tương ứng trên commons.wikimedia.org.</p>
+    <p class="note">Bé chọn bất kỳ bài đọc nào, chạm vào từng từ để nghe cách đọc từng phần, hoặc bấm 🔊 nghe cả đoạn. Bài đọc bạn thêm trong trang Ghi âm sẽ tự hiện ở đây.<br>
+    Mẹo: thu âm giọng thật của bạn cho từng âm (có thể thu riêng âm ở đầu từ và cuối từ) để phát âm chuẩn hơn giọng máy.</p>
+    <p class="note">Giọng đọc cả từ (nếu bạn tải từ Wikimedia) là giọng người thật của cộng đồng Wikimedia Commons / Wiktionary, giấy phép Creative Commons (CC BY hoặc CC BY-SA).</p>
     <a class="next alt" href="admin.html" style="text-decoration:none;text-align:center">🎤 Ghi âm &amp; nhập dữ liệu (English)</a>`;
 }
 

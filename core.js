@@ -23,8 +23,17 @@ const cleanWord = raw => raw.toLowerCase().replace(/[^a-z']/g, '');
 const baseOfPart = t => (DOUBLE.test(t) ? t[0] : t);   // 'tt' dùng chung âm/bản ghi với 't'
 const partKey = (t, s) => { const b = baseOfPart(t); return PHON[b] === s ? 'g:' + b : 'p:' + t + '|' + s; };
 
-// Trả về các phần của từ: [{t: chữ, s: cách đọc|null, key, g?: âm chuẩn, unk?: chưa có trong dữ liệu}]
+// Trả về các phần của từ: [{t: chữ, s: cách đọc|null, key, g?: âm chuẩn, unk?: chưa có trong dữ liệu, pos: 'i' đầu từ | 'f' cuối từ | 'm' giữa từ}]
+// Cùng một âm đọc khác nhau theo vị trí (m ở đầu "mat" ≠ m ở cuối "ham"): có thể ghi âm riêng theo khoá  <key>^i  /  <key>^f
+// (xem posKey). Chưa ghi riêng thì dùng bản ghi chung <key>.
 function wordParts(raw) {
+  const ps = wordPartsRaw(raw), snd = ps.filter(p => p.s !== null);
+  snd.forEach((p, i) => { p.pos = snd.length < 2 ? 'm' : i === 0 ? 'i' : i === snd.length - 1 ? 'f' : 'm'; });
+  ps.forEach(p => { if (!p.pos) p.pos = 'm'; });
+  return ps;
+}
+const posKey = (key, pos) => (pos === 'i' || pos === 'f') ? key + '^' + pos : key;
+function wordPartsRaw(raw) {
   const w = cleanWord(raw);
   if (HEART[w]) return HEART[w].map(([t, s]) => { const b = baseOfPart(t); return { t, s, key: s === null ? null : partKey(t, s), g: s !== null && PHON[b] === s ? b : undefined }; });
   return splitG(w).map(g => {

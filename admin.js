@@ -31,7 +31,7 @@ function allParts(extraWords = []) {
 const wordItems = () => [...allWords()].map(([w, src]) => ({ key: 'w:' + w, label: w, max: 3500, hint: src }));
 
 // Danh sách ÂM TÁCH duy nhất (theo khoá ghi âm), kèm toàn bộ từ có chứa âm đó.
-let showAutoParts = false;
+let showAutoParts = false, showPos = true;
 function partEntries() {
   const m = new Map();
   for (const w of allWords().keys()) {
@@ -39,7 +39,8 @@ function partEntries() {
     for (const p of wordParts(w)) {
       if (p.s === null) continue;                       // chữ câm không cần ghi
       let e = m.get(p.key);
-      if (!e) { e = { key: p.key, t: p.t, s: p.s, unk: p.unk, words: [], reviewed: 0 }; m.set(p.key, e); }
+      if (!e) { e = { key: p.key, t: p.t, s: p.s, unk: p.unk, words: [], reviewed: 0, pos: { i: [], f: [] } }; m.set(p.key, e); }
+      if (p.pos !== 'm' && !e.pos[p.pos].includes(w)) e.pos[p.pos].push(w);
       if (!e.words.includes(w)) { e.words.push(w); if (!auto) e.reviewed++; }
     }
   }
@@ -55,6 +56,18 @@ function partEntries() {
   return list;
 }
 const exampleHTML = words => `<details class="ex"><summary>${words.length} từ: ${esc(words.slice(0, 6).join(', '))}${words.length > 6 ? '…' : ''}</summary><div class="exall">${words.map(w => `<span>${esc(w)}</span>`).join('')}</div></details>`;
+// Ô ghi âm riêng theo vị trí: âm đứng đầu từ (mat) và cuối từ (ham) thường đọc khác nhau
+const POSN = { i: 'đầu từ', f: 'cuối từ' };
+function posRowHTML(e, pos) {
+  const key = posKey(e.key, pos), has = Store.has(key), ex = e.pos[pos];
+  return `<div class="item part sub ${has ? 'done' : ''}" data-key="${esc(key)}" data-max="2500">
+    <span class="lab">${esc(e.t)}</span>
+    <div class="pinfo"><div><span class="vb">${POSN[pos]}</span> ví dụ: ${esc(ex.slice(0, 5).join(', '))}${ex.length > 5 ? '…' : ''} <span class="vb">${has ? 'dùng bản ghi riêng' : 'chưa ghi riêng → dùng bản ghi chung'}</span></div></div>
+    <button class="b rec" title="Ghi âm">●</button>
+    <button class="b play" title="Nghe lại" ${has ? '' : 'disabled'}>▶</button>
+    <button class="b del" title="Xoá bản ghi" ${has ? '' : 'disabled'}>🗑</button></div>`;
+}
+const partBlockHTML = e => partRowHTML(e) + (showPos ? ['i', 'f'].filter(k => e.pos && e.pos[k].length).map(k => posRowHTML(e, k)).join('') : '');
 function partRowHTML(e) {
   const has = Store.has(e.key);
   return `<div class="item part ${has ? 'done' : ''}" data-key="${esc(e.key)}" data-max="2500">
@@ -191,12 +204,14 @@ function renderRec() {
     <div class="chips">${[['s', 'Âm tách'], ['w', 'Cả từ']].map(([k, n]) => `<button data-sub="${k}" class="${sub === k ? 'on' : ''}">${n}</button>`).join('')}</div>
     <div class="chips">${[['all', 'Tất cả'], ['no', 'Chưa ghi'], ['yes', 'Đã ghi']].map(([k, n]) => `<button data-f="${k}" class="${recFilter === k ? 'on' : ''}">${n}</button>`).join('')}
       <input id="rq" placeholder="${isWord ? 'Tìm từ…' : 'Tìm âm hoặc từ ví dụ…'}" value="${esc(recQ)}" style="max-width:240px;padding:5px 12px;border-radius:18px"></div>
+    ${!isWord ? `<label class="chk"><input type="checkbox" id="showpos" ${showPos ? 'checked' : ''}> Hiện ô ghi âm riêng cho âm <b>đầu từ</b> và <b>cuối từ</b> (vd m trong <i>mat</i> khác m trong <i>ham</i>)</label>` : ''}
     ${!isWord ? `<label class="chk"><input type="checkbox" id="autoparts" ${showAutoParts ? 'checked' : ''}> Hiện cả các âm chỉ có ở những từ <b>tách tự động chưa duyệt</b>${all.hidden ? ` (đang ẩn ${all.hidden} âm)` : ''}</label>` : ''}
     <div class="count">Đã ghi <b>${done}</b> / ${all.length} ${isWord ? 'từ' : 'âm tách khác nhau'}${list.length !== all.length ? ` · đang hiện ${list.length}` : ''}</div>
     ${list.length ? '' : '<p class="note">Không có mục nào.</p>'}
-    <div class="list ${isWord ? '' : 'wide'}">${list.map(isWord ? rowHTML : partRowHTML).join('')}</div>`;
+    <div class="list ${isWord ? '' : 'wide'}">${list.map(isWord ? rowHTML : partBlockHTML).join('')}</div>`;
   main.querySelectorAll('[data-sub]').forEach(b => b.onclick = () => { sub = b.dataset.sub; renderRec(); });
   main.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { recFilter = b.dataset.f; renderRec(); });
+  const sp = $('#showpos'); if (sp) sp.onchange = () => { showPos = sp.checked; renderRec(); };
   const ap = $('#autoparts'); if (ap) ap.onchange = () => { showAutoParts = ap.checked; renderRec(); };
   const rq = $('#rq'); rq.oninput = e => { recQ = e.target.value.trim().toLowerCase(); const pos = e.target.selectionStart; renderRec(); const n = $('#rq'); n.focus(); n.setSelectionRange(pos, pos); };
   wireRows(main);

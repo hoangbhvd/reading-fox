@@ -42,3 +42,7 @@ textarea { min-height: 110px; resize: vertical; } .row { display: flex; gap: 8px
 .pinfo { flex: 1; font-size: 14px; min-width: 0; } .vb { font-size: 12px; background: #fff3cd; border: 1px solid #f0d98a; border-radius: 10px; padding: 0 8px; margin-left: 6px; } .vb.red { background: #ffe9e9; border-color: #ef9a9a; }
 details.ex { margin-top: 2px; } details.ex summary { cursor: pointer; color: #6b5b4a; font-size: 13px; } .exall { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 2px; } .exall span { background: #faf3e6; border: 1px solid #eadfce; border-radius: 8px; padding: 0 8px; font-size: 14px; }
 .chk { display: block; font-size: 14px; margin: 6px 0; } .chk input { width: auto; margin-right: 6px; } .pc small { display: inline-block; }
+
+.item.part.sub{margin-left:28px;background:#fbf7ef;border-style:dashed}
+.item.part.sub .lab{opacity:.6}
+.item.part.sub.done{background:#f3fcf7;border-style:solid}
