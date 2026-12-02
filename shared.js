@@ -17,6 +17,8 @@ try { S = { ...fresh(), ...JSON.parse(localStorage.getItem(KEYS)) }; } catch { S
 const save = () => localStorage.setItem(KEYS, JSON.stringify(S));
 
 /* ---------- âm thanh ---------- */
+// Hình đại diện của bé (dùng làm nhân vật của app)
+const MASCOT = '<img class="mascot" src="chanh.png" alt="">';
 let ac;
 function tone(f, d, type = 'sine', v = .15, when = 0) {
   try {

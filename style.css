@@ -318,3 +318,9 @@ button.dsw.on { box-shadow: 0 0 0 5px var(--ink); transform: scale(1.12); }
 .lvchip small{opacity:.55;font-weight:600}.lvchip.on{background:#ffb84d;border-color:#ffb84d;color:#fff}.lvchip.on small{opacity:.85}
 
 .part.chunk{padding:8px 18px}.part.chunk .t{font-size:34px}.chunks{gap:8px}.chint{margin:6px 0 0;font-size:13px;opacity:.6;text-align:center}
+
+/* Nhân vật của app (thay con cáo) */
+.fox.pic{font-size:0;line-height:0}.mascot{height:150px;width:auto;display:block;filter:drop-shadow(0 6px 8px rgba(0,0,0,.18))}
+.hub .mascot{height:240px}.em.huge .mascot{height:200px;margin:0 auto}
+.hubfoot{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+@media (max-height:700px){.hub .mascot{height:180px}}

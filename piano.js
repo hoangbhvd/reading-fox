@@ -191,7 +191,7 @@ function pianoFinish(U, ctx) {
   if (passed) { const t = today(), y = new Date(Date.now() - DAY).toISOString().slice(0, 10); if (S.lastDay !== t) { S.streak = S.lastDay === y ? S.streak + 1 : 1; S.lastDay = t; } }
   save(); sfx.win();
   const hasNext = passed && U.id < PUNITS.length;
-  stage.innerHTML = `<div class="card"><div class="em huge">${passed ? U.sticker : '🦊'}</div><h1>${passed ? 'Amazing!' : 'Good try!'}</h1><p class="big">${'⭐'.repeat(Math.max(1, Math.round(acc * 3)))}</p>
+  stage.innerHTML = `<div class="card"><div class="em huge">${passed ? U.sticker : MASCOT}</div><h1>${passed ? 'Amazing!' : 'Good try!'}</h1><p class="big">${'⭐'.repeat(Math.max(1, Math.round(acc * 3)))}</p>
     <p class="hint">${passed ? 'You got a new sticker!' : "Get 80% or more to pass. Let's practise again!"}</p>
     <div class="row">${hasNext ? '<button class="next" id="pnx">Next lesson ➜</button>' : ''}<button class="next alt" id="pagain">Play again</button><button class="next alt" id="pmenu">Piano 🏠</button></div></div>`;
   burst($('.em.huge')); if (hasNext) $('#pnx').onclick = () => pianoLesson(PUNITS[U.id]); $('#pagain').onclick = () => pianoLesson(U); $('#pmenu').onclick = pianoHome;
@@ -248,7 +248,7 @@ function songList() {
   songToken++;
   setTop({ back: true, icon: '⬅', onBack: pianoHome });
   const st = pstate();
-  stage.innerHTML = `<div class="home"><div class="hero"><div class="fox">🦊</div><div><h1>Songs</h1><p>Listen, then learn each note!</p></div></div>
+  stage.innerHTML = `<div class="home"><div class="hero"><div class="fox pic">${MASCOT}</div><div><h1>Songs</h1><p>Listen, then learn each note!</p></div></div>
     <div class="songs">${SONGS.map(s => `<button class="song" data-id="${s.id}"><span class="si">${s.icon}</span><b>${s.title}</b><small>${st.songs[s.id] ? '⭐'.repeat(st.songs[s.id].best) : 'new'}</small></button>`).join('')}</div></div>`;
   stage.querySelectorAll('.song').forEach(b => b.onclick = () => songScreen(SONGS.find(s => s.id === b.dataset.id)));
 }
@@ -259,7 +259,7 @@ const dOf = b => b >= 4 ? 'w' : b >= 2 ? 'h' : b >= 1 ? 'q' : 'e';
 function rhythmList() {
   setTop({ back: true, icon: '⬅', onBack: pianoHome });
   const st = pstate();
-  stage.innerHTML = `<div class="home"><div class="hero"><div class="fox">🦊</div><div><h1>Rhythm</h1><p>Tap the drum with the beat!</p></div></div>
+  stage.innerHTML = `<div class="home"><div class="hero"><div class="fox pic">${MASCOT}</div><div><h1>Rhythm</h1><p>Tap the drum with the beat!</p></div></div>
     <div class="songs">${RPAT.flatMap((lv, li) => lv.map((p, pi) => ({ p, id: `${li}-${pi}`, li }))).map(o => `<button class="song" data-id="${o.id}"><span class="rpat">${o.p.map(b => noteIcon(dOf(b))).join('')}</span><small>${st.rhythm[o.id] ? '⭐'.repeat(st.rhythm[o.id]) : 'new'}</small></button>`).join('')}</div></div>`;
   stage.querySelectorAll('.song').forEach(b => b.onclick = () => { const [li, pi] = b.dataset.id.split('-').map(Number); rhythmPlay(RPAT[li][pi], b.dataset.id); });
 }
@@ -306,7 +306,7 @@ function pianoHome() {
   songToken++;
   setTop({ back: true, icon: '⬅', onBack: () => goto('') });
   const st = pstate();
-  stage.innerHTML = `<div class="home"><div class="hero"><div class="fox">🦊</div><div><h1>Piano</h1><p>Let's make music!</p></div></div>
+  stage.innerHTML = `<div class="home"><div class="hero"><div class="fox pic">${MASCOT}</div><div><h1>Piano</h1><p>Let's make music!</p></div></div>
     <div class="tl-row phead"><button class="next" id="pfree">🎹 Free Play</button><button class="next alt" id="psongs">🎵 Songs</button><button class="next alt" id="prhythm">🥁 Rhythm</button></div>
     <div class="munits">${PUNITS.map(u => { const r = st.lessons[u.id]; return `<button class="mu ${r?.done ? 'done' : ''}" data-id="${u.id}"><span class="mi">${r?.done ? u.sticker : u.icon}</span><span class="mn">Lesson ${u.id}</span><b>${u.title}</b>${r ? `<small>${r.best}%</small>` : ''}</button>`; }).join('')}</div></div>`;
   stage.querySelectorAll('.mu').forEach(b => b.onclick = () => pianoLesson(PUNITS[b.dataset.id - 1]));

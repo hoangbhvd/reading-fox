@@ -504,7 +504,7 @@ function drawingHome() {
   const d = dstate(), n = Store.keys().filter(k => k.startsWith('d:')).length;
   const cards = [['paper', '📝', 'Draw on Paper', `${paperAll().filter(i => d.paper[i.id]).length}/${paperAll().length}`], ['free', '🖍️', 'Free Draw', ''], ['colour', '🎨', 'Colouring', `${Object.keys(d.quest).length}/${PICS.length} quests`], ['trace', '✏️', 'Trace', `${Object.keys(d.trace).length}/${TRACES.length}`],
   ['along', '🐱', 'Draw Along', `${Object.keys(d.along).length}/${ALONG.length}`], ['lab', '🧪', 'Colour Lab', d.lab.best ? `best ${d.lab.best}%` : ''], ['shade', '🌓', 'Shade It', d.shade.best ? starsOf(d.shade.best) : ''], ['shapes', '🔷', 'Shape Hunt', d.shapes.best ? `best ${d.shapes.best}%` : ''], ['gal', '🖼️', 'My Gallery', n ? `${n}` : '']];
-  stage.innerHTML = `<div class="home"><div class="hero"><div class="fox">🦊</div><div><h1>Drawing</h1><p>Let's make some art!</p></div></div>
+  stage.innerHTML = `<div class="home"><div class="hero"><div class="fox pic">${MASCOT}</div><div><h1>Drawing</h1><p>Let's make some art!</p></div></div>
     <div class="munits dhome">${cards.map(c => `<button class="mu" data-go="${c[0]}"><span class="mi">${c[1]}</span><b>${c[2]}</b>${c[3] ? `<small>${c[3]}</small>` : ''}</button>`).join('')}</div></div>`;
   const go = { paper: paperList, free: freeDraw, colour: colourList, trace: () => traceList('trace'), along: () => traceList('along'), lab: colourLab, shade: shadeIt, shapes: shapeHunt, gal: gallery };
   stage.querySelectorAll('[data-go]').forEach(b => b.onclick = go[b.dataset.go]);

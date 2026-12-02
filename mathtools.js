@@ -21,7 +21,7 @@ const TOOLS = [
 
 function mathTools() {
   setTop({ back: true, icon: '⬅', onBack: mathHome });
-  stage.innerHTML = `<div class="home"><div class="hero"><div class="fox">🦊</div><div><h1>Interactive Tools</h1><p>Tap to explore math!</p></div></div>
+  stage.innerHTML = `<div class="home"><div class="hero"><div class="fox pic">${MASCOT}</div><div><h1>Interactive Tools</h1><p>Tap to explore math!</p></div></div>
     <div class="tools">${TOOLS.map(t => `<button class="tool-tile" data-id="${t.id}"><span class="ti">${t.icon}</span><b>${t.name}</b></button>`).join('')}</div></div>`;
   stage.querySelectorAll('.tool-tile').forEach(b => b.onclick = () => TOOLS.find(t => t.id === b.dataset.id).run());
 }

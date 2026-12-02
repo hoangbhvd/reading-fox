@@ -8,12 +8,13 @@ const subjectList = () => [...SUBJECTS].sort((a, b) => SUBJECT_ORDER.indexOf(a.i
 function hub() {
   setTop();
   stage.innerHTML = `<div class="home hub">
-    <div class="hero"><div class="fox">🦊</div><div><h1>Hi! 👋</h1><p>What shall we learn today?</p></div></div>
+    <div class="hero"><div class="fox pic">${MASCOT}</div><div><h1>Hi, Chanh!!</h1><p>What shall we learn today?</p></div></div>
     <div class="subjects">${subjectList().map(s => `<button class="subject ${s.ready ? '' : 'soon'}" data-id="${s.id}" style="--c:${s.color}">
       <span class="si">${s.icon}</span><b>${escH(s.name)}</b>${s.ready ? '' : '<i>soon</i>'}</button>`).join('')}</div>
-    <button class="gear" id="gear" aria-label="Parents">⚙︎ Parents</button></div>`;
+    <div class="hubfoot"><button class="gear" id="gear" aria-label="Parents">⚙︎ Parents</button><button class="gear" id="adm" aria-label="Admin">🛠 Admin</button></div></div>`;
   stage.querySelectorAll('.subject').forEach(b => b.onclick = () => goto(b.dataset.id));
-  $('#gear').onclick = parents;
+  $('#gear').onclick = () => parents(report);
+  $('#adm').onclick = () => parents(() => { location.href = 'admin.html'; });
 }
 
 function route() {
@@ -22,7 +23,7 @@ function route() {
   if (s) s.start(); else hub();
 }
 
-function parents() {
+function parents(then = report) {
   const a = 4 + (Math.random() * 6 | 0), b = 4 + (Math.random() * 6 | 0);
   setTop({ back: true, icon: '⬅', onBack: route });
   stage.innerHTML = `<div class="card parents"><h2>Dành cho phụ huynh</h2>
@@ -30,7 +31,7 @@ function parents() {
     <input id="ans" inputmode="numeric" autocomplete="off"><button class="next" id="go">Vào</button>
     <button class="next alt" id="cancel">Quay lại</button></div>`;
   $('#cancel').onclick = route;
-  $('#go').onclick = () => { if (+$('#ans').value === a + b) report(); else $('#ans').value = ''; };
+  $('#go').onclick = () => { if (+$('#ans').value === a + b) then(); else $('#ans').value = ''; };
 }
 
 function report() {

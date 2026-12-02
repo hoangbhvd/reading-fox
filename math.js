@@ -454,7 +454,7 @@ function mathFinish(U, ctx) {
   if (passed) { const t = today(), y = new Date(Date.now() - DAY).toISOString().slice(0, 10); if (S.lastDay !== t) { S.streak = S.lastDay === y ? S.streak + 1 : 1; S.lastDay = t; } }
   save(); sfx.win();
   const hasNext = passed && U.id < MUNITS.length;
-  stage.innerHTML = `<div class="card"><div class="em huge">${passed ? U.sticker : '🦊'}</div><h1>${passed ? T.amazing : T.goodTry}</h1>
+  stage.innerHTML = `<div class="card"><div class="em huge">${passed ? U.sticker : MASCOT}</div><h1>${passed ? T.amazing : T.goodTry}</h1>
     <p class="big">${'⭐'.repeat(Math.max(1, Math.round(acc * 3)))}</p><p class="hint">${passed ? T.sticker : T.practiceMore}</p>
     <div class="row">${hasNext ? `<button class="next" id="mnx">${T.nextUnit}</button>` : ''}<button class="next alt" id="magain">${T.again}</button><button class="next alt" id="mmenu">${T.menu}</button></div></div>`;
   burst($('.em.huge'));
@@ -467,7 +467,7 @@ function mathHome() {
   const T = mT(), st = mstate();
   setTop({ back: true, icon: '⬅', onBack: () => goto('') });
   stage.innerHTML = `<div class="home">
-    <div class="hero"><div class="fox">🦊</div><div><h1>${T.title}</h1><p>${T.pick}</p></div></div>
+    <div class="hero"><div class="fox pic">${MASCOT}</div><div><h1>${T.title}</h1><p>${T.pick}</p></div></div>
     <div class="tl-row mhead"><button class="next alt" id="mtrain">🎯 Skill Trainer</button><button class="next alt" id="mtools">🧰 Interactive Tools</button></div>
     <div class="munits">${MUNITS.map(u => { const r = st.levels[u.id]; return `<button class="mu ${r?.done ? 'done' : ''}" data-id="${u.id}">
       <span class="mi">${r?.done ? u.sticker : u.icon}</span><span class="mn">${u.id === 16 ? 'Review' : 'Chapter ' + u.id}</span><b>${T.units[u.id - 1]}</b>${r ? `<small>${r.best}%</small>` : ''}</button>`; }).join('')}</div></div>`;

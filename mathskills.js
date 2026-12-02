@@ -278,7 +278,7 @@ const skState = () => (mstate().skills = mstate().skills || {});
 function skillHome() {
   setTop({ back: true, icon: '⬅', onBack: mathHome });
   const st = skState(), total = SK_ALL.length, done = SK_ALL.filter(s => st[s.id]?.done).length;
-  stage.innerHTML = `<div class="home"><div class="hero"><div class="fox">🦊</div><div><h1>Skill Trainer</h1><p>${done} of ${total} skills mastered</p></div></div>
+  stage.innerHTML = `<div class="home"><div class="hero"><div class="fox pic">${MASCOT}</div><div><h1>Skill Trainer</h1><p>${done} of ${total} skills mastered</p></div></div>
     <div class="skcats">${SK_CATS.map(c => { const d = c.skills.filter(s => st[s.id]?.done).length; return `<button class="skcat" data-id="${c.id}" style="--c:${c.color}"><b>${c.name}</b><small>${d} / ${c.skills.length} mastered</small></button>`; }).join('')}</div></div>`;
   stage.querySelectorAll('.skcat').forEach(b => b.onclick = () => skillList(SK_CATS.find(c => c.id === b.dataset.id)));
 }
@@ -301,7 +301,7 @@ function skillFinish(sk, ctx) {
   const T = mT(), acc = ctx.total ? 1 - ctx.miss / ctx.total : 1, mastered = acc >= .8, st = skState(), prev = st[sk.id] || { plays: 0, best: 0 };
   st[sk.id] = { plays: prev.plays + 1, best: Math.max(prev.best, Math.round(acc * 100)), done: prev.done || mastered }; save(); sfx.win();
   const list = sk.cat.skills, idx = list.indexOf(sk), nxt = list[idx + 1];
-  stage.innerHTML = `<div class="card"><div class="em huge">${mastered ? '🏅' : '🦊'}</div><h1>${mastered ? 'Skill mastered!' : T.goodTry}</h1><p class="hint">${sk.title}</p>
+  stage.innerHTML = `<div class="card"><div class="em huge">${mastered ? '🏅' : MASCOT}</div><h1>${mastered ? 'Skill mastered!' : T.goodTry}</h1><p class="hint">${sk.title}</p>
     <p class="big">${'⭐'.repeat(Math.max(1, Math.round(acc * 3)))} ${Math.round(acc * 100)}%</p><p class="hint">${mastered ? 'You got 80% or more.' : 'Get 80% or more to master this skill. Try again!'}</p>
     <div class="row">${nxt ? `<button class="next" id="sknx">Next skill ➜</button>` : ''}<button class="next alt" id="skagain">${T.again}</button><button class="next alt" id="sklist">Skills 📋</button></div></div>`;
   burst($('.em.huge'));

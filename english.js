@@ -379,7 +379,7 @@ async function finish(L, ctx) {
   save();
   sfx.win();
   const hasNext = passed && L.id < LEVELS.length;
-  stage.innerHTML = `<div class="card"><div class="em huge">${passed ? L.sticker : '🦊'}</div>
+  stage.innerHTML = `<div class="card"><div class="em huge">${passed ? L.sticker : MASCOT}</div>
     <h1>${passed ? 'Amazing!' : 'Good try!'}</h1>
     <p class="big">${'⭐'.repeat(Math.max(1, Math.round(acc * 3)))}</p>
     <p class="hint">${passed ? `You got a new sticker! ${S.streak > 1 ? '🔥 ' + S.streak + ' days in a row!' : ''}` : "Let's practise a little more!"}</p>
@@ -419,7 +419,7 @@ function englishHome() {
   const chips = all.length > 12 ? `<div class="lvchips">${[['all', 'All'], ...lvls.map(k => [k, 'Level ' + k]), ...(hasMy ? [['my', '📚 Mine']] : [])].map(([k, n]) => `<button class="lvchip ${sel === k ? 'on' : ''}" data-lv="${k}">${n} <small>${count(k)}</small></button>`).join('')}</div>` : '';
   const book = x => `<button class="book" data-sid="${escH(x.id)}" aria-label="${escH(x.title)}">${bookCoverHTML(x)}${rd[x.id] ? '<span class="bk-done">✅</span>' : ''}</button>`;
   stage.innerHTML = `<div class="home">
-    <div class="hero"><div class="fox">🦊</div><div><h1>English</h1><p>Pick a book to read!</p></div></div>
+    <div class="hero"><div class="fox pic">${MASCOT}</div><div><h1>English</h1><p>Pick a book to read!</p></div></div>
     ${chips}
     ${list.length ? '' : '<p class="hint">No books yet. Ask a grown-up to add some! 📚</p>'}
     ${groups.map(g => `<h2 class="dlv">${escH(g)}</h2><div class="shelf">${list.filter(x => x.group === g).map(book).join('')}</div>`).join('')}
