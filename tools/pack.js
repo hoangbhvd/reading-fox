@@ -10,6 +10,13 @@ if (!src) { console.error('Cách dùng: node tools/pack.js <tệp-sao-lưu.json>
 const root = path.join(__dirname, '..', 'pack'), dir = path.join(root, 'clips');
 const bk = JSON.parse(fs.readFileSync(src, 'utf8'));
 fs.mkdirSync(dir, { recursive: true });
+// Sách riêng tư (nhập bằng gói sách, bản quyền của bên khác) KHÔNG đưa vào gói công khai: bỏ truyện và ảnh của chúng.
+const priv = new Set((bk.custom?.myStories || []).filter(s => s.private).map(s => s.id));
+if (priv.size) {
+  bk.custom = { ...bk.custom, myStories: bk.custom.myStories.filter(s => !s.private) };
+  for (const k of Object.keys(bk.clips || {})) { const m = /^s[ci]:([^:]+)/.exec(k); if (m && priv.has(m[1])) delete bk.clips[k]; }
+  console.log(`Bỏ qua ${priv.size} sách riêng tư (không đưa lên web).`);
+}
 let idx = { clips: {}, custom: {} };
 try { idx = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8')); } catch { }
 const EXT = { 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/aac': 'aac', 'audio/mpeg': 'mp3', 'audio/webm': 'webm', 'audio/ogg': 'ogg', 'audio/wav': 'wav', 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'video/mp4': 'm4a', 'video/webm': 'webm' };

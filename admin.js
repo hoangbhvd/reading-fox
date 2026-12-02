@@ -521,6 +521,8 @@ function renderBackup() {
     <p class="note">Tệp sao lưu gồm toàn bộ bản ghi âm, đoạn văn bạn thêm và dữ liệu bạn đã chỉnh (không gồm tiến độ học của bé). Dùng để giữ an toàn, hoặc chuyển từ máy tính sang iPad: xuất ở máy này, rồi mở trang này trên iPad và nhập vào.
     Lưu ý: nên ghi âm bằng Safari để iPad phát được tốt nhất.</p>
     <div class="row"><button class="btn pri" id="exp">⬇️ Xuất tệp sao lưu</button><label class="btn" style="margin:0;cursor:pointer">⬆️ Nhập tệp sao lưu<input type="file" id="imp" accept=".json,application/json" hidden></label><span id="bmsg" class="ok"></span></div>
+    <div class="row" style="margin-top:10px"><label class="btn" style="margin:0;cursor:pointer">📚 Nhập sách riêng (gói sách)<input type="file" id="impb" accept=".json,application/json" hidden></label><span id="bmsg2" class="ok"></span></div>
+    <p class="note"><b>Gói sách riêng</b> (tạo bằng <code>tools/import-books.py</code>) được <b>thêm vào</b> các sách hiện có, không ghi đè dữ liệu khác. Sách nhập kiểu này được đánh dấu riêng tư: <b>không bao giờ</b> được đưa vào gói đẩy lên web (<code>pack.js</code> bỏ qua), chỉ nằm trên máy này.</p>
     <p class="note">Hiện có <b>${Store.keys().length}</b> bản ghi âm trên máy này.</p>
     <p class="note"><b>Đưa lên server (GitHub Pages):</b> xuất tệp sao lưu, rồi trên Mac chạy <code>node tools/pack.js ~/Downloads/reading-fox-backup.json</code> và <code>git add -A &amp;&amp; git commit -m "ghi âm" &amp;&amp; git push</code>. Mọi máy sẽ tự dùng gói này (bản ghi trên máy vẫn được ưu tiên).</p></div>`;
   $('#exp').onclick = async () => {
@@ -528,6 +530,19 @@ function renderBackup() {
     const blob = new Blob([JSON.stringify({ v: 2, custom: Store.custom(), clips })], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'reading-fox-backup.json'; a.click();
     $('#bmsg').textContent = '✓ Đã xuất';
+  };
+  $('#impb').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return; const M = $('#bmsg2');
+    try {
+      M.textContent = 'Đang đọc tệp…'; const j = JSON.parse(await f.text());
+      if (j.kind !== 'reading-fox-books') throw new Error('Đây không phải gói sách');
+      const c = Store.custom(), list = [...(c.myStories || [])];
+      for (const st of j.stories || []) { const i = list.findIndex(x => x.id === st.id); if (i >= 0) list[i] = st; else list.push(st); }
+      c.myStories = list; Store.saveCustom(c);
+      const ks = Object.keys(j.clips || {}); let n = 0;
+      for (const k of ks) { await Store.putClip(k, await (await fetch(j.clips[k])).blob()); if (++n % 20 === 0) M.textContent = `Đang nhập ảnh ${n}/${ks.length}…`; }
+      renderBackup(); $('#bmsg2').textContent = `✓ Đã nhập ${(j.stories || []).length} sách, ${ks.length} ảnh`;
+    } catch (err) { alert('Không nhập được: ' + err.message); M.textContent = ''; }
   };
   $('#imp').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;

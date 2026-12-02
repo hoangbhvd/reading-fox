@@ -2,3 +2,5 @@
 .DS_Store
 .venv/
 .autopublish-state
+_import/
+books-*.json
