@@ -38,3 +38,7 @@ function wordParts(raw) {
 const isAutoSplit = w => !!(typeof HEART_AUTO !== 'undefined' && HEART_AUTO[w] && !(((typeof Store !== 'undefined' && Store.custom().parts) || {})[w]));
 
 const unitCode = id => { const R = READING_LEVELS.find(r => r.units.includes(id)); return R.units.length > 1 ? R.id + (R.units.indexOf(id) + 1) : R.id; };
+
+// Khoá bản ghi âm của MỘT CÂU trong đoạn văn: t:<câu đã chuẩn hoá>. Đọc cả câu bằng giọng thật thay cho giọng máy.
+const sentKey = s => 't:' + s.toLowerCase().replace(/[^a-z' ]+/g, ' ').replace(/\s+/g, ' ').trim();
+const splitSents = text => { const a = []; text.replace(/[^.!?]+[.!?]*"?\s*/g, m => { if (m.trim()) a.push(m.trim()); return m; }); return a; };

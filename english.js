@@ -55,7 +55,7 @@ function wireStory(root) {
   if (rd) rd.onclick = async () => {
     closePop();
     for (const sen of root.querySelectorAll('.sent')) {
-      sen.classList.add('lit'); await speak(sen.textContent, .75); sen.classList.remove('lit');
+      sen.classList.add('lit'); if (!(await Store.play(sentKey(sen.textContent)))) await speak(sen.textContent, .75); sen.classList.remove('lit');
     }
   };
 }
