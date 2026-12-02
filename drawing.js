@@ -335,9 +335,13 @@ function paperReady() {
   stage.innerHTML = `<div class="card"><h2>Get ready to draw ✏️</h2><ul class="ptips">${tips.map(t => `<li><span>${t[0]}</span>${t[1]}</li>`).join('')}</ul><button class="next" id="pgo">Let's draw! ➜</button></div>`;
   $('#pgo').onclick = paperList; speak('Get ready to draw. Paper, pencil and eraser. Sit up tall. Mistakes are okay!', .85);
 }
-function paperLesson(item, all) {
-  setTop({ back: true, icon: '⬅', onBack: paperList, progress: 0 }); let k = 0; const N = item.steps.length;
-  const W = (typeof PAPER_WORDS !== 'undefined' && PAPER_WORDS[item.id]) || [];
+// hình minh hoạ của một bước: bài thường vẽ động bằng SVG, bài Art Book dùng hình từ gói riêng
+const stepPic = (item, k) => !item.book ? paperSVG(item, k) : (Store.url('db:' + item.steps[k].img) ? `<img class="bkimg" src="${Store.url('db:' + item.steps[k].img)}" alt="">` : `<div class="bkmiss">${item.icon}<small>Picture not on this device</small></div>`);
+// đọc câu hướng dẫn: ưu tiên giọng AI theo từng câu (pack/), nếu không có thì giọng máy
+async function sayLine(t) { for (const s of splitSents(t)) if (!(await Store.play(sentKey(s)))) await speak(s, .85); }
+function paperLesson(item, all, backTo = paperList) {
+  setTop({ back: true, icon: '⬅', onBack: backTo, progress: 0 }); let k = 0; const N = item.steps.length;
+  const W = item.words || (typeof PAPER_WORDS !== 'undefined' && PAPER_WORDS[item.id]) || [];
   // tô sáng từ vựng trong câu hướng dẫn: chạm vào để nghe và xem nghĩa
   const hiW = t => { let h = escH(t); W.forEach((w, i) => { h = h.replace(new RegExp(`\\b(${w[0]}(?:s|es)?)\\b`, 'i'), `<u class="vw" data-i="${i}">$1</u>`); }); return h; };
   const wordsCard = (cb, intro) => {
@@ -350,23 +354,23 @@ function paperLesson(item, all) {
   const show = () => {
     const st = item.steps[k]; setProgress(k / N);
     stage.innerHTML = `<div class="card dpaper"><div class="dprompt"><small>${item.paper ? 'Warm-up' : `Step ${k + 1} of ${N}`}</small> <b>${hiW(st.t)}</b> <button class="dbtn" id="dsay">🔊</button></div>
-      <div class="pwrap">${paperSVG(item, k)}</div><div class="dhint" id="dhint">💡 ${PAPER_TIPS[(k + item.id.length) % PAPER_TIPS.length]}</div>
-      <div class="drow">${k ? '<button class="dbtn" id="pprev">⬅ Back</button>' : ''}<button class="dbtn" id="preplay">↻ Watch again</button><button class="dbtn on" id="pnext">${k + 1 < N ? 'I drew it! Next ➜' : 'I drew it! ✓'}</button></div></div>`;
-    $('#dsay').onclick = () => speak(st.t, .85); speak(st.t, .85);
+      <div class="pwrap">${stepPic(item, k)}</div><div class="dhint" id="dhint">💡 ${PAPER_TIPS[(k + item.id.length) % PAPER_TIPS.length]}</div>
+      <div class="drow">${k ? '<button class="dbtn" id="pprev">⬅ Back</button>' : ''}${item.book ? '' : '<button class="dbtn" id="preplay">↻ Watch again</button>'}<button class="dbtn on" id="pnext">${k + 1 < N ? 'I drew it! Next ➜' : 'I drew it! ✓'}</button></div></div>`;
+    $('#dsay').onclick = () => sayLine(st.t); sayLine(st.t);
     stage.querySelectorAll('.vw').forEach(u => u.onclick = () => { const w = W[u.dataset.i]; speak(w[0], .8); $('#dhint').innerHTML = `${w[2]} <b>${w[0]}</b> = ${w[1]}`; });
-    $('#preplay').onclick = show; if (k) $('#pprev').onclick = () => { k--; show(); };
+    if (!item.book) $('#preplay').onclick = show; if (k) $('#pprev').onclick = () => { k--; show(); };
     $('#pnext').onclick = () => { if (k + 1 < N) { k++; show(); } else paperDone(); };
   };
   const paperDone = () => {
     const d = dstate(), first = !d.paper[item.id]; d.paper[item.id] = true; if (first) addStar(); save(); setProgress(1); sfx.win();
     const idx = all.indexOf(item), nxt = all[idx + 1];
-    stage.innerHTML = `<div class="card dpaper"><div class="em huge">🎉</div><h2>Great drawing!</h2><div class="pwrap small">${paperSVG({ steps: item.steps.map(s => ({ ...s, t: '' })) }, 99).replace(/style="[^"]*"/g, '')}</div>
+    stage.innerHTML = `<div class="card dpaper"><div class="em huge">🎉</div><h2>Great drawing!</h2><div class="pwrap small">${item.book ? stepPic(item, N - 1) : paperSVG({ steps: item.steps.map(s => ({ ...s, t: '' })) }, 99).replace(/style="[^"]*"/g, '')}</div>
       ${W.length ? `<div class="vwrow">${W.map(w => `<button class="vwchip" data-w="${w[0]}">${w[2]} ${w[0]}</button>`).join('')}</div>` : ''}
       ${item.check ? `<div class="pcheck"><b>Check your drawing</b>${item.check.map(c => `<label><input type="checkbox"> ${escH(c)}</label>`).join('')}</div>` : ''}
       <p class="hint">${item.paper || item.id === 'tone' ? 'Try it a few more times. Practice makes it better!' : item.hint || 'Now add colour with your coloured pencils! 🖍️'}</p>
       <div class="drow"><label class="dbtn save" for="pphoto">📷 Photo of my drawing</label><input type="file" id="pphoto" accept="image/*" capture="environment" hidden>${nxt ? '<button class="dbtn on" id="pnxt">Next drawing ➜</button>' : ''}<button class="dbtn" id="pback">⬅ Back</button></div><div class="dmsg" id="dmsg"></div></div>`;
     stage.querySelectorAll('.vwchip').forEach(b => b.onclick = () => speak(b.dataset.w, .8));
-    burst($('.em')); $('#pback').onclick = paperList; if (nxt) $('#pnxt').onclick = () => paperLesson(nxt, all);
+    burst($('.em')); $('#pback').onclick = backTo; if (nxt) $('#pnxt').onclick = () => paperLesson(nxt, all, backTo);
     $('#pphoto').onchange = async e => {
       const f = e.target.files[0]; if (!f) return; const M = $('#dmsg'); M.textContent = 'Saving…';
       try { const bm = await createImageBitmap(f), sc = Math.min(1, 1000 / Math.max(bm.width, bm.height)), c = document.createElement('canvas'); c.width = bm.width * sc; c.height = bm.height * sc; c.getContext('2d').drawImage(bm, 0, 0, c.width, c.height); await saveToGallery(await canvasBlob(c), M); }
@@ -499,26 +503,23 @@ function galleryView(k, blob) {
 }
 
 /* ================= màn hình của môn ================= */
+// Môn Vẽ là HƯỚNG DẪN VẼ TRÊN GIẤY: không còn các trò vẽ trực tiếp trên màn hình (Free Draw, Colouring, Trace, Draw Along, Shade It).
 function drawingHome() {
   setTop({ back: true, icon: '⬅', onBack: () => goto('') });
-  const d = dstate(), n = Store.keys().filter(k => k.startsWith('d:')).length;
-  const cards = [['paper', '📝', 'Draw on Paper', `${paperAll().filter(i => d.paper[i.id]).length}/${paperAll().length}`], ['free', '🖍️', 'Free Draw', ''], ['colour', '🎨', 'Colouring', `${Object.keys(d.quest).length}/${PICS.length} quests`], ['trace', '✏️', 'Trace', `${Object.keys(d.trace).length}/${TRACES.length}`],
-  ['along', '🐱', 'Draw Along', `${Object.keys(d.along).length}/${ALONG.length}`], ['lab', '🧪', 'Colour Lab', d.lab.best ? `best ${d.lab.best}%` : ''], ['shade', '🌓', 'Shade It', d.shade.best ? starsOf(d.shade.best) : ''], ['shapes', '🔷', 'Shape Hunt', d.shapes.best ? `best ${d.shapes.best}%` : ''], ['gal', '🖼️', 'My Gallery', n ? `${n}` : '']];
-  stage.innerHTML = `<div class="home"><div class="hero"><div class="fox pic">${MASCOT}</div><div><h1>Drawing</h1><p>Let's make some art!</p></div></div>
+  const d = dstate(), n = Store.keys().filter(k => k.startsWith('d:')).length, cnt = l => `${l.filter(i => d.paper[i.id]).length}/${l.length}`;
+  const cards = [['book', '📖', 'Art Book', cnt(bookItems())], ['paper', '📝', 'Draw on Paper', cnt(paperAll())], ['lab', '🧪', 'Colour Lab', d.lab.best ? `best ${d.lab.best}%` : ''], ['shapes', '🔷', 'Shape Hunt', d.shapes.best ? `best ${d.shapes.best}%` : ''], ['gal', '🖼️', 'My Gallery', n ? `${n}` : '']];
+  stage.innerHTML = `<div class="home"><div class="hero"><div class="fox pic">${MASCOT}</div><div><h1>Drawing</h1><p>Look, learn, and draw on real paper!</p></div></div>
     <div class="munits dhome">${cards.map(c => `<button class="mu" data-go="${c[0]}"><span class="mi">${c[1]}</span><b>${c[2]}</b>${c[3] ? `<small>${c[3]}</small>` : ''}</button>`).join('')}</div></div>`;
-  const go = { paper: paperList, free: freeDraw, colour: colourList, trace: () => traceList('trace'), along: () => traceList('along'), lab: colourLab, shade: shadeIt, shapes: shapeHunt, gal: gallery };
+  const go = { book: bookList, paper: paperList, lab: colourLab, shapes: shapeHunt, gal: gallery };
   stage.querySelectorAll('[data-go]').forEach(b => b.onclick = go[b.dataset.go]);
 }
 function drawingReport() {
-  const d = dstate(), n = Store.keys().filter(k => k.startsWith('d:')).length, sum = o => Object.values(o).reduce((a, b) => a + b, 0);
-  return `<h3>🎨 Drawing</h3><ul class="stats">
-    <li>🖼️ Tranh đã lưu trong Gallery: <b>${n}</b> (đã lưu ${d.made} lần)</li>
-    <li>🎨 Colour Quest (tô màu theo tên màu tiếng Anh): <b>${Object.keys(d.quest).length} / ${PICS.length}</b> tranh</li>
-    <li>✏️ Trace (rê nét): <b>${Object.keys(d.trace).length} / ${TRACES.length}</b> bài, ${sum(d.trace)} sao</li>
-    <li>🐱 Draw Along (vẽ theo bước): <b>${Object.keys(d.along).length} / ${ALONG.length}</b> bài, ${sum(d.along)} sao</li>
-    <li>🌓 Shade It (đậm nhạt): ${d.shade.plays ? `<b>${starsOf(d.shade.best)}</b>` : 'chưa chơi'}</li>
-    <li>🔷 Shape Hunt (nhận ra hình cơ bản): ${d.shapes.plays ? `cao nhất <b>${d.shapes.best}%</b> ${d.shapes.best >= 80 ? '✅' : ''}` : 'chưa chơi'}</li>
-    <li>🧪 Colour Lab (trộn màu, tên màu, màu nóng/lạnh): ${d.lab.plays ? `chơi ${d.lab.plays} lần, cao nhất <b>${d.lab.best}%</b> ${d.lab.best >= 80 ? '✅' : ''}` : 'chưa chơi'}</li></ul>${typeof paperGuide === 'function' ? paperGuide() : ''}
-    <p class="note">Tranh của bé được lưu trên chính chiếc iPad này (trong trình duyệt). Phần “Draw on Paper” hướng dẫn bé vẽ trên giấy thật bằng bút chì (có thể chụp ảnh bài vẽ để lưu vào Gallery). Các phần còn lại để bé luyện tay và chơi trên màn hình.</p>`;
+  const d = dstate(), n = Store.keys().filter(k => k.startsWith('d:')).length, B = bookItems();
+  return `<h3>🎨 Drawing (vẽ trên giấy)</h3><ul class="stats">
+    <li>📖 Art Book: <b>${B.filter(i => d.paper[i.id]).length}/${B.length}</b> bài đã vẽ</li>
+    <li>📷 Ảnh bài vẽ đã lưu trong Gallery: <b>${n}</b></li>
+    <li>🧪 Colour Lab cao nhất: <b>${d.lab.best || 0}%</b> · 🔷 Shape Hunt cao nhất: <b>${d.shapes.best || 0}%</b></li></ul>
+    ${typeof paperGuide === 'function' ? paperGuide() : ''}`;
 }
+
 registerSubject({ id: 'drawing', name: 'Drawing', icon: '🎨', color: '#b58bff', ready: true, start: drawingHome, report: drawingReport });
