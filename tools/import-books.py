@@ -11,7 +11,7 @@ a = ap.parse_args()
 out = a.o or os.path.join(a.src, '_import', 'books-level-%s.json' % a.level)
 os.makedirs(os.path.dirname(out), exist_ok=True)
 
-NOISE = re.compile(r'readinga-z|Reading A.?Z|Word Count|Visit www|Correlation|DRA|Pinnell|Recovery Reading|All rights reserved|Table of Contents|Photo Credits|^\s*(Index|Glossary)\b', re.I)
+NOISE = re.compile(r'(?i:readinga-z|Reading A.?Z|Word Count|Visit www|Correlation|Pinnell|Recovery Reading|All rights reserved|Table of Contents|Photo Credits|^\s*(Index|Glossary)\b)|\bDRA\b')
 def undouble(w):
     h = len(w) // 2
     return w[:h] if len(w) % 2 == 0 and h > 1 and w[:h] == w[h:] else w
@@ -31,10 +31,12 @@ def undouble_tok(w):
 def clean_body(L):
     keep = []
     for l in L:
-        if re.fullmatch(r'\d{1,3}', l) or re.search(r'•\s*Level\s*[A-Z]\s*\d*$', l) or re.search(r'\bLevel [A-Z]\s+\d+$', l): continue
+        if re.fullmatch(r'\d{1,3}', l) or re.search(r'•\s*Level\s*[A-Z]\s*\d*$', l) or re.search(r'\bLevel [A-Z]\s+\d+$', l) or re.search(r'Level [A-Z] Benchmark Book\s*\d*$', l): continue
         if re.match(r'(Written|Illustrated) by', l): continue
         keep.append(l)
-    return dedouble_page(re.sub(r'\s+', ' ', ' '.join(keep)).strip())
+    t = re.sub(r'\s+', ' ', re.sub(r'(?<!\S)[•·]+(?!\S)', ' ', ' '.join(keep))).strip()
+    t = ' '.join(undouble_tok(w) if re.fullmatch(r'[A-Za-z]{6,}', w) and len(w) % 2 == 0 and w[:len(w)//2] == w[len(w)//2:] else w for w in t.split())
+    return dedouble_page(t)
 def top_images(page):
     """ảnh nằm trong nửa trên của trang (phần hiển thị thật), bỏ logo/ảnh nhỏ"""
     ims = []
@@ -80,8 +82,17 @@ for jf in sorted(glob.glob(os.path.join(a.src, '*.json'))):
             if on: t.append(l)
         t = re.sub(r'\s+', ' ', ' '.join(undouble(w) for w in ' '.join(t).split())).strip()
         return re.split(r'\s*(?:•|Ser\s*i\s*es|Series|Written by)', t)[0].strip()
+    def title_from_credits(pgs):
+        """bìa không có chữ tên sách (tên chỉ là ảnh): lấy dòng đứng trước "A Reading A–Z Level X Leveled Book" ở trang cuối"""
+        for pg in pgs:
+            L = [x.strip() for x in pg['text'].split('\n') if x.strip()]
+            for i, l in enumerate(L):
+                if re.match(r'A Reading A.?Z', l) and i > 0:
+                    t = re.sub(r'\s+', ' ', ' '.join(undouble(w) for w in ' '.join(L[:i]).split())).strip()
+                    if t and not re.search(r'readinga-z', t, re.I): return t
+        return ''
     TITLE_FIX = {'raz_lf35_whereiscub': 'Where Is Cub?'}
-    title = TITLE_FIX.get(name) or title_from(pages[0]) or name
+    title = TITLE_FIX.get(name) or title_from(pages[0]) or title_from_credits(pages[-4:]) or name
     sid = 'r' + re.sub(r'[^a-z0-9]', '', name.replace('raz_', ''))
     ti = top_images(pages[0]); cover = compose(srcdir, [max(ti, key=lambda t: (t[3] - t[1]) * (t[4] - t[2]))] if ti else [])   # bìa: ảnh lớn nhất
     if cover: clips['sc:' + sid] = cover
