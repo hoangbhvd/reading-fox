@@ -92,23 +92,31 @@ function levelWords(R) {
   stage.querySelectorAll('.chip').forEach(c => c.onclick = () => explore(c.dataset.w, c));
 }
 
-function storyScreen(title, text, sid, imgId) {
+const BOOKCOL = ['#ef6b5b', '#f4a63a', '#4aae8c', '#4f8fdb', '#8b6bd6', '#e0699b'];
+// bìa sách: ảnh bìa (nếu có) hoặc bìa màu có biểu tượng và tên
+const bookCoverHTML = (x, big) => `<div class="bk-cover ${big ? 'big' : ''}" style="--bc:${x.color || BOOKCOL[0]}">${x.cover ? `<img src="${x.cover}" alt="">` : `<span class="bk-emo">${x.emoji || '📖'}</span>`}<span class="bk-title">${escH(x.title)}</span></div>`;
+function storyScreen(title, text, sid, imgId, book) {
   setTop({ back: true });
   const pages = splitPages(text), canMic = !!(window.SpeechRecognition || window.webkitSpeechRecognition);
   let p = 0, starred = false;
   const reward = () => { if (starred) return; starred = true; sfx.ok(); burst($('#sdone')); if (sid && !(S.read || {})[sid]) { S.read = { ...S.read, [sid]: true }; addStar(); save(); } else if (!sid) addStar(); };
+  const showCover = () => {
+    stage.innerHTML = `<div class="card bookcover"><div class="bk-wrap">${bookCoverHTML({ ...(book || {}), title }, true)}</div>
+      <p class="hint">${pages.length} ${pages.length > 1 ? 'pages' : 'page'}</p><button class="next" id="open">Open the book 📖</button></div>`;
+    $('#open').onclick = () => { p = 0; showPage(); }; speak(title, .8);
+  };
   const showPage = () => {
     closePop();
     const last = p === pages.length - 1, img = imgId ? Store.url('si:' + imgId + ':' + p) : null;
-    stage.innerHTML = `<div class="card"><h2>${escH(title)}${pages.length > 1 ? ` <small>· ${p + 1}/${pages.length}</small>` : ''}</h2>
-      ${img ? `<img class="spimg" src="${img}" alt="">` : ''}
-      <p class="hint">Tap any word to see its sounds.</p>
-      <div class="story">${storyHTML(pages[p])}</div>
-      <div class="row">${p ? '<button class="round small" id="pv" aria-label="Previous page">⬅</button>' : ''}<button class="round small" id="rd" aria-label="Read to me">🔊</button>
+    stage.innerHTML = `<div class="card wide-card bookcard"><div class="spread ${img ? '' : 'solo'}">
+      ${img ? `<div class="bpage bleft"><img class="spimg" src="${img}" alt=""></div>` : ''}
+      <div class="bpage bright"><h2>${escH(title)}</h2><p class="hint">Tap any word to see its sounds.</p>
+        <div class="story">${storyHTML(pages[p])}</div><span class="pgno">${p + 1} / ${pages.length}</span></div></div>
+      <div class="row">${'<button class="round small" id="pv" aria-label="Previous page">⬅</button>'}<button class="round small" id="rd" aria-label="Read to me">🔊</button>
         ${canMic ? '<button class="mic" id="mic">🎤 Read it!</button>' : ''}
         ${last ? '<button class="done-btn" id="sdone">I read it ✓</button>' : '<button class="done-btn" id="pn">Next page ➜</button>'}</div><p class="hint" id="fb"></p></div>`;
     wireStory(stage);
-    if (p) $('#pv').onclick = () => { p--; showPage(); };
+    $('#pv').onclick = () => { if (p) { p--; showPage(); } else showCover(); };
     if (!last) $('#pn').onclick = () => { p++; showPage(); }; else $('#sdone').onclick = () => { reward(); $('#fb').textContent = 'Great reading! 🌟'; };
     const words = [...stage.querySelectorAll('.w')], targets = words.map(b => cleanWord(b.textContent));
     const mic = $('#mic');
@@ -130,7 +138,7 @@ function storyScreen(title, text, sid, imgId) {
       };
     }
   };
-  showPage();
+  showCover();
 }
 async function storyStep(L, ctx) {
   stage.innerHTML = `<div class="card"><h2>📖 Story time!</h2>
@@ -371,19 +379,23 @@ async function finish(L, ctx) {
 const myStories = () => Store.custom().myStories || [];
 const firstSent = t => { const m = (t || '').trim().match(/^[^.!?]+[.!?]?/); return m ? m[0].trim() : ''; };
 // Danh sách bài đọc: các đoạn của từng level + đoạn bạn thêm trong trang Ghi âm (tự xuất hiện)
-const storyList = () => [
-  ...READING_LEVELS.flatMap(R => R.units.filter(id => STORIES[id]).map(id => ({ id: 's' + id, group: 'Level ' + R.id, title: 'Level ' + unitCode(id), text: STORIES[id], icon: LEVELS[id - 1].sticker || '📖' }))),
-  ...myStories().map(st => ({ id: 'c' + st.id, imgId: st.id, group: '📚 My stories', title: st.title, text: st.text, icon: Store.has('si:' + st.id + ':0') ? `<img class="mthumb" src="${Store.url('si:' + st.id + ':0')}" alt="">` : '📖' })),
-];
+const storyList = () => {
+  const L = [
+    ...READING_LEVELS.flatMap(R => R.units.filter(id => STORIES[id]).map(id => ({ id: 's' + id, group: '📘 Reading levels', title: 'Level ' + unitCode(id), text: STORIES[id], emoji: LEVELS[id - 1].sticker || '📖' }))),
+    ...myStories().map(st => ({ id: 'c' + st.id, imgId: st.id, group: '📚 My stories', title: st.title, text: st.text, emoji: '📖', cover: Store.url('sc:' + st.id) || Store.url('si:' + st.id + ':0') })),
+  ];
+  L.forEach((x, i) => { x.color = BOOKCOL[i % BOOKCOL.length]; });
+  return L;
+};
 function englishHome() {
   setTop({ back: true, icon: '⬅', onBack: () => goto('') });
   const list = storyList(), groups = [...new Set(list.map(x => x.group))], rd = S.read || {};
-  const card = x => `<button class="mu ${rd[x.id] ? 'done' : ''}" data-sid="${escH(x.id)}"><span class="mi">${x.icon}</span><b>${escH(x.title)}</b><small>${escH(firstSent(x.text))}</small>${rd[x.id] ? '<small>✅ read</small>' : ''}</button>`;
+  const book = x => `<button class="book" data-sid="${escH(x.id)}" aria-label="${escH(x.title)}">${bookCoverHTML(x)}${rd[x.id] ? '<span class="bk-done">✅</span>' : ''}</button>`;
   stage.innerHTML = `<div class="home">
-    <div class="hero"><div class="fox">🦊</div><div><h1>English</h1><p>Pick a story to read!</p></div></div>
-    ${groups.map(g => `<h2 class="dlv">${escH(g)}</h2><div class="munits">${list.filter(x => x.group === g).map(card).join('')}</div>`).join('')}
+    <div class="hero"><div class="fox">🦊</div><div><h1>English</h1><p>Pick a book to read!</p></div></div>
+    ${groups.map(g => `<h2 class="dlv">${escH(g)}</h2><div class="shelf">${list.filter(x => x.group === g).map(book).join('')}</div>`).join('')}
     <button class="scan-btn" id="scan">📷 Read my own book</button></div>`;
-  stage.querySelectorAll('[data-sid]').forEach(n => n.onclick = () => { const x = list.find(y => y.id === n.dataset.sid); if (x) storyScreen(x.title, x.text, x.id, x.imgId); });
+  stage.querySelectorAll('[data-sid]').forEach(n => n.onclick = () => { const x = list.find(y => y.id === n.dataset.sid); if (x) storyScreen(x.title, x.text, x.id, x.imgId, x); });
   $('#scan').onclick = scanScreen;
 }
 
