@@ -94,7 +94,7 @@ function levelWords(R) {
 
 const BOOKCOL = ['#ef6b5b', '#f4a63a', '#4aae8c', '#4f8fdb', '#8b6bd6', '#e0699b'];
 // bìa sách: ảnh bìa (nếu có) hoặc bìa màu có biểu tượng và tên
-const bookCoverHTML = (x, big) => `<div class="bk-cover ${big ? 'big' : ''}" style="--bc:${x.color || BOOKCOL[0]}">${x.cover ? `<img src="${x.cover}" alt="">` : `<span class="bk-emo">${x.emoji || '📖'}</span>`}<span class="bk-title">${escH(x.title)}</span></div>`;
+const bookCoverHTML = (x, big) => `<div class="bk-cover ${big ? 'big' : ''}" style="--bc:${x.color || BOOKCOL[0]}">${x.cover ? `<img src="${x.cover}" alt="">` : `<span class="bk-emo">${x.emoji || '📖'}</span>`}<span class="bk-title">${escH(x.title)}</span>${x.lv ? `<span class="bk-lv">${escH(x.lv)}</span>` : ''}</div>`;
 function storyScreen(title, text, sid, imgId, book) {
   setTop({ back: true });
   const pages = splitPages(text), canMic = !!(window.SpeechRecognition || window.webkitSpeechRecognition);
@@ -108,9 +108,9 @@ function storyScreen(title, text, sid, imgId, book) {
   const showPage = () => {
     closePop();
     const last = p === pages.length - 1, img = imgId ? Store.url('si:' + imgId + ':' + p) : null;
-    stage.innerHTML = `<div class="card wide-card bookcard"><div class="spread ${img ? '' : 'solo'}">
-      ${img ? `<div class="bpage bleft"><img class="spimg" src="${img}" alt=""></div>` : ''}
-      <div class="bpage bright"><h2>${escH(title)}</h2><p class="hint">Tap any word to see its sounds.</p>
+    stage.innerHTML = `<div class="card bookcard"><div class="spread">
+      <div class="bpage"><h2>${escH(title)}</h2>${img ? `<img class="spimg" src="${img}" alt="">` : ''}
+        <p class="hint">Tap any word to see its sounds.</p>
         <div class="story">${storyHTML(pages[p])}</div><span class="pgno">${p + 1} / ${pages.length}</span></div></div>
       <div class="row">${'<button class="round small" id="pv" aria-label="Previous page">⬅</button>'}<button class="round small" id="rd" aria-label="Read to me">🔊</button>
         ${canMic ? '<button class="mic" id="mic">🎤 Read it!</button>' : ''}
@@ -380,10 +380,13 @@ const myStories = () => Store.custom().myStories || [];
 const firstSent = t => { const m = (t || '').trim().match(/^[^.!?]+[.!?]?/); return m ? m[0].trim() : ''; };
 // Danh sách bài đọc: các đoạn của từng level + đoạn bạn thêm trong trang Ghi âm (tự xuất hiện)
 const storyList = () => {
+  const rank = id => Math.max(0, READING_LEVELS.findIndex(R => R.id === id));
   const L = [
-    ...READING_LEVELS.flatMap(R => R.units.filter(id => STORIES[id]).map(id => ({ id: 's' + id, group: '📘 Reading levels', title: 'Level ' + unitCode(id), text: STORIES[id], emoji: LEVELS[id - 1].sticker || '📖' }))),
-    ...myStories().map(st => ({ id: 'c' + st.id, imgId: st.id, group: '📚 My stories', title: st.title, text: st.text, emoji: '📖', cover: Store.url('sc:' + st.id) || Store.url('si:' + st.id + ':0') })),
+    ...READING_LEVELS.flatMap(R => R.units.filter(id => STORIES[id]).map(id => ({ id: 's' + id, group: '📘 Reading levels', lvRank: rank(R.id), title: 'Level ' + unitCode(id), text: STORIES[id], emoji: LEVELS[id - 1].sticker || '📖' }))),
+    ...myStories().map(st => ({ id: 'c' + st.id, imgId: st.id, group: st.level ? '📘 Reading levels' : '📚 My stories', lvRank: rank(st.level), lv: st.level || '', title: st.title, text: st.text, emoji: '📖', cover: Store.url('sc:' + st.id) || Store.url('si:' + st.id + ':0') })),
   ];
+  // trong kệ level: xếp theo level (sách có sẵn trước, sách tự thêm sau)
+  L.sort((a, b) => (a.group === b.group ? a.lvRank - b.lvRank : 0));
   L.forEach((x, i) => { x.color = BOOKCOL[i % BOOKCOL.length]; });
   return L;
 };

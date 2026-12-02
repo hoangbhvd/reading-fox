@@ -305,12 +305,10 @@ button.dsw.on { box-shadow: 0 0 0 5px var(--ink); transform: scale(1.12); }
 .bk-cover.big{width:min(260px,70vw);margin:0 auto}.bk-cover.big .bk-emo{font-size:96px}.bk-cover.big .bk-title{font-size:22px;padding:8px 10px}
 .bk-done{position:absolute;top:-8px;right:-6px;font-size:24px;z-index:3;background:#fff;border-radius:50%;line-height:1;box-shadow:0 2px 4px rgba(0,0,0,.25)}
 .bookcover .bk-wrap{margin:6px auto 14px}
-.spread{position:relative;display:flex;background:#fffdf5;border-radius:6px 16px 16px 6px;box-shadow:0 8px 18px rgba(0,0,0,.22),inset 0 0 0 1px rgba(120,80,40,.15);overflow:hidden;width:100%;margin-bottom:14px}
-.spread:not(.solo)::after{content:'';position:absolute;left:50%;top:0;bottom:0;width:36px;transform:translateX(-50%);background:linear-gradient(90deg,transparent,rgba(90,60,30,.16),transparent);pointer-events:none}
-.bpage{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:18px 20px;min-height:260px;position:relative}
-.bpage h2{font-size:22px;margin:0 0 4px;opacity:.75}
-.bpage .story{font-size:32px}
-.bleft .spimg{max-height:46vh;margin:0}
+.spread{position:relative;display:flex;flex-direction:column;background:#fffdf5;border-radius:6px 16px 16px 6px;box-shadow:0 8px 18px rgba(0,0,0,.22),inset 8px 0 10px -6px rgba(90,60,30,.25),inset 0 0 0 1px rgba(120,80,40,.15);overflow:hidden;width:100%;margin-bottom:14px}
+.bpage{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px 22px 34px;position:relative}
+.bpage h2{font-size:20px;margin:0 0 6px;opacity:.7}
+.bpage .story{font-size:32px;text-align:center}
+.bpage .spimg{max-height:40vh;margin:4px auto 8px}
 .pgno{position:absolute;bottom:8px;left:0;right:0;text-align:center;font-size:14px;opacity:.5}
-.bright{padding-bottom:30px}
-@media (max-width:700px){.spread{flex-direction:column}.spread:not(.solo)::after{display:none}.bleft{min-height:0;padding-bottom:0}}
+.bk-lv{position:absolute;top:6px;left:16px;z-index:3;background:#fff;color:#333;font-weight:800;font-size:14px;border-radius:999px;min-width:24px;height:24px;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,0,0,.3)}
