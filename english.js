@@ -392,13 +392,21 @@ const storyList = () => {
 };
 function englishHome() {
   setTop({ back: true, icon: '⬅', onBack: () => goto('') });
-  const list = storyList(), groups = [...new Set(list.map(x => x.group))], rd = S.read || {};
+  const all = storyList(), rd = S.read || {};
+  const fkey = x => x.lv || (x.group === '📚 My stories' ? 'my' : '');
+  const lvls = [...new Set(all.map(fkey).filter(k => k && k !== 'my'))].sort(), hasMy = all.some(x => fkey(x) === 'my');
+  let sel = S.shelfLv || 'all'; if (sel !== 'all' && !all.some(x => fkey(x) === sel)) sel = 'all';
+  const list = sel === 'all' ? all : all.filter(x => fkey(x) === sel), groups = [...new Set(list.map(x => x.group))];
+  const count = k => k === 'all' ? all.length : all.filter(x => fkey(x) === k).length;
+  const chips = all.length > 12 ? `<div class="lvchips">${[['all', 'All'], ...lvls.map(k => [k, 'Level ' + k]), ...(hasMy ? [['my', '📚 Mine']] : [])].map(([k, n]) => `<button class="lvchip ${sel === k ? 'on' : ''}" data-lv="${k}">${n} <small>${count(k)}</small></button>`).join('')}</div>` : '';
   const book = x => `<button class="book" data-sid="${escH(x.id)}" aria-label="${escH(x.title)}">${bookCoverHTML(x)}${rd[x.id] ? '<span class="bk-done">✅</span>' : ''}</button>`;
   stage.innerHTML = `<div class="home">
     <div class="hero"><div class="fox">🦊</div><div><h1>English</h1><p>Pick a book to read!</p></div></div>
+    ${chips}
     ${list.length ? '' : '<p class="hint">No books yet. Ask a grown-up to add some! 📚</p>'}
     ${groups.map(g => `<h2 class="dlv">${escH(g)}</h2><div class="shelf">${list.filter(x => x.group === g).map(book).join('')}</div>`).join('')}
     <button class="scan-btn" id="scan">📷 Read my own book</button></div>`;
+  stage.querySelectorAll('.lvchip').forEach(c => c.onclick = () => { S.shelfLv = c.dataset.lv; save(); englishHome(); });
   stage.querySelectorAll('[data-sid]').forEach(n => n.onclick = () => { const x = list.find(y => y.id === n.dataset.sid); if (x) storyScreen(x.title, x.text, x.id, x.imgId, x); });
   $('#scan').onclick = scanScreen;
 }

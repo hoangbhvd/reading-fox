@@ -11,11 +11,18 @@ const root = path.join(__dirname, '..', 'pack'), dir = path.join(root, 'clips');
 const bk = JSON.parse(fs.readFileSync(src, 'utf8'));
 fs.mkdirSync(dir, { recursive: true });
 // Sách riêng tư (nhập bằng gói sách, bản quyền của bên khác) KHÔNG đưa vào gói công khai: bỏ truyện và ảnh của chúng.
-const priv = new Set((bk.custom?.myStories || []).filter(s => s.private).map(s => s.id));
+const allStories = bk.custom?.myStories || [];
+const priv = new Set(allStories.filter(s => s.private).map(s => s.id));
 if (priv.size) {
   bk.custom = { ...bk.custom, myStories: bk.custom.myStories.filter(s => !s.private) };
-  for (const k of Object.keys(bk.clips || {})) { const m = /^s[ci]:([^:]+)/.exec(k); if (m && priv.has(m[1])) delete bk.clips[k]; }
-  console.log(`Bỏ qua ${priv.size} sách riêng tư (không đưa lên web).`);
+  let nPriv = 0;
+  for (const k of Object.keys(bk.clips || {})) { const m = /^s[ci]:([^:]+)/.exec(k); if (m && priv.has(m[1])) { delete bk.clips[k]; nPriv++; } }
+  // giọng đọc từng câu (t:<câu>) của sách riêng tư cũng bỏ, trừ câu trùng với một sách công khai
+  const sk = t => 't:' + t.toLowerCase().replace(/[^a-z' ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const keysOf = list => { const o = new Set(); for (const st of list) for (const pg of (st.text || '').split(/\n[ \t]*-{3,}[ \t]*\n/)) pg.replace(/[^.!?]+[.!?]*"?\s*/g, m => { if (m.trim()) o.add(sk(m.trim())); return m; }); return o; };
+  const pubKeys = keysOf(bk.custom.myStories), privKeys = keysOf(allStories.filter(s => s.private));
+  for (const k of privKeys) if (!pubKeys.has(k) && bk.clips[k]) { delete bk.clips[k]; nPriv++; }
+  console.log(`Bỏ qua ${priv.size} sách riêng tư và ${nPriv} ảnh/giọng của chúng (không đưa lên web).`);
 }
 let idx = { clips: {}, custom: {} };
 try { idx = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8')); } catch { }
