@@ -13,8 +13,16 @@ const Store = (() => {
     sight: LEVELS.map(l => [...(l.sight || [])]),
   };
   const urls = {};
+  const packUrl = {};   // gói ghi âm trên server (pack/): khoá → đường dẫn tệp; bản ghi trên máy luôn được ưu tiên
+  const packBlob = {};  // bản tải về đã chuyển thành blob (để Safari phát được cả khi offline)
   let db = null, custom = {};
   try { custom = JSON.parse(localStorage.getItem(CK)) || {}; } catch { custom = {}; }
+  // trộn dữ liệu tùy chỉnh từ gói server (nền) với dữ liệu trên máy (ưu tiên)
+  const mergeCustom = (base, loc) => {
+    const o = { ...base };
+    for (const [k, v] of Object.entries(loc || {})) o[k] = (v && typeof v === 'object' && !Array.isArray(v) && base && base[k] && typeof base[k] === 'object' && !Array.isArray(base[k])) ? { ...base[k], ...v } : v;
+    return o;
+  };
 
   const open = () => new Promise((res, rej) => {
     const r = indexedDB.open(DB, 1);
@@ -31,7 +39,7 @@ const Store = (() => {
     Object.keys(PIC).forEach(k => delete PIC[k]);
     Object.assign(PIC, BASE.PIC);
     for (const [w, e] of Object.entries(custom.pics || {})) { if (e) PIC[w] = e; else delete PIC[w]; }
-    for (const k of Object.keys(urls)) if (k.startsWith('i:')) PIC[k.slice(2)] = `<img class="pimg" alt="" src="${urls[k]}">`;
+    for (const k of new Set([...Object.keys(packUrl), ...Object.keys(urls)])) if (k.startsWith('i:')) PIC[k.slice(2)] = `<img class="pimg" alt="" src="${urls[k] || packUrl[k]}">`;
   }
 
   function apply() {
@@ -52,14 +60,30 @@ const Store = (() => {
       const keys = await tx('readonly', s => s.getAllKeys());
       for (const k of keys) { const b = await tx('readonly', s => s.get(k)); if (b) urls[k] = URL.createObjectURL(b); }
     } catch (e) { console.warn('Store: không mở được IndexedDB', e); db = null; }
+    try {   // gói ghi âm trên server (không bắt buộc)
+      const r = await fetch('pack/index.json', { cache: 'no-cache' });
+      if (r.ok) { const j = await r.json(); Object.assign(packUrl, j.clips || {}); custom = mergeCustom(j.custom || {}, custom); }
+    } catch { /* offline hoặc chưa có gói */ }
     apply();
+    // tải sẵn gói ghi âm ở nền để service worker lưu lại, dùng được khi offline
+    const files = Object.values(packUrl);
+    if (files.length) setTimeout(() => files.reduce((p, f) => p.then(() => fetch(f).catch(() => { })), Promise.resolve()), 4000);
+  }
+
+  // phát bản ghi từ gói server: tải về thành blob rồi phát (Safari cần cách này để phát offline)
+  async function packPlay(key) {
+    const f = packUrl[key]; if (!f) return false;
+    try {
+      if (!packBlob[key]) packBlob[key] = URL.createObjectURL(await (await fetch(f)).blob());
+      return await new Promise(r => { const a = new Audio(packBlob[key]); a.onended = () => r(true); a.onerror = () => r(false); a.play().catch(() => r(false)); });
+    } catch { return false; }
   }
 
   return {
     init, apply, BASE,
     custom: () => custom,
     saveCustom(c) { custom = c; localStorage.setItem(CK, JSON.stringify(c)); apply(); },
-    has: k => !!urls[k],
+    has: k => !!(urls[k] || packUrl[k]),
     keys: () => Object.keys(urls),
     async putClip(key, blob) {
       if (!db) throw new Error('Trình duyệt không cho lưu âm thanh (chế độ riêng tư?)');
@@ -77,7 +101,7 @@ const Store = (() => {
     // Phát bản ghi; trả về true nếu đã phát, false nếu không có/ lỗi (để app dùng giọng máy)
     play(key) {
       return new Promise(res => {
-        const u = urls[key]; if (!u) return res(false);
+        const u = urls[key]; if (!u) return packPlay(key).then(res);
         const a = new Audio(u); a.onended = () => res(true); a.onerror = () => res(false);
         a.play().catch(() => res(false));
       });

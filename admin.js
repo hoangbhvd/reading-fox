@@ -441,7 +441,8 @@ function renderBackup() {
     <p class="note">Tệp sao lưu gồm toàn bộ bản ghi âm, đoạn văn bạn thêm và dữ liệu bạn đã chỉnh (không gồm tiến độ học của bé). Dùng để giữ an toàn, hoặc chuyển từ máy tính sang iPad: xuất ở máy này, rồi mở trang này trên iPad và nhập vào.
     Lưu ý: nên ghi âm bằng Safari để iPad phát được tốt nhất.</p>
     <div class="row"><button class="btn pri" id="exp">⬇️ Xuất tệp sao lưu</button><label class="btn" style="margin:0;cursor:pointer">⬆️ Nhập tệp sao lưu<input type="file" id="imp" accept=".json,application/json" hidden></label><span id="bmsg" class="ok"></span></div>
-    <p class="note">Hiện có <b>${Store.keys().length}</b> bản ghi âm.</p></div>`;
+    <p class="note">Hiện có <b>${Store.keys().length}</b> bản ghi âm trên máy này.</p>
+    <p class="note"><b>Đưa lên server (GitHub Pages):</b> xuất tệp sao lưu, rồi trên Mac chạy <code>node tools/pack.js ~/Downloads/reading-fox-backup.json</code> và <code>git add -A &amp;&amp; git commit -m "ghi âm" &amp;&amp; git push</code>. Mọi máy sẽ tự dùng gói này (bản ghi trên máy vẫn được ưu tiên).</p></div>`;
   $('#exp').onclick = async () => {
     const clips = {}; for (const k of Store.keys()) { const b = await Store.getBlob(k); if (b) clips[k] = await blobToDataURL(b); }
     const blob = new Blob([JSON.stringify({ v: 2, custom: Store.custom(), clips })], { type: 'application/json' });
