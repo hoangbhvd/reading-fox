@@ -8,7 +8,7 @@ const subjectList = () => [...SUBJECTS].sort((a, b) => SUBJECT_ORDER.indexOf(a.i
 function hub() {
   setTop();
   stage.innerHTML = `<div class="home hub">
-    <div class="hero"><div class="fox pic">${MASCOT}</div><div><h1>Hi, Chanh!!</h1><p>What shall we learn today?</p></div></div>
+    <div class="hero"><div class="fox pic">${MASCOT}</div><div><h1>Hi, Mia!!</h1><p>What shall we learn today?</p></div></div>
     <div class="subjects">${subjectList().map(s => `<button class="subject ${s.ready ? '' : 'soon'}" data-id="${s.id}" style="--c:${s.color}">
       <span class="si">${s.icon}</span><b>${escH(s.name)}</b>${s.ready ? '' : '<i>soon</i>'}</button>`).join('')}</div>
     <div class="hubfoot"><button class="gear" id="gear" aria-label="Parents">⚙︎ Parents</button><button class="gear" id="adm" aria-label="Admin">🛠 Admin</button></div></div>`;

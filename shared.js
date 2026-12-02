@@ -18,7 +18,7 @@ const save = () => localStorage.setItem(KEYS, JSON.stringify(S));
 
 /* ---------- âm thanh ---------- */
 // Hình đại diện của bé (dùng làm nhân vật của app)
-const MASCOT = '<img class="mascot" src="chanh.png" alt="">';
+const MASCOT = '<img class="mascot" src="mascot.png" alt="">';
 let ac;
 function tone(f, d, type = 'sine', v = .15, when = 0) {
   try {
