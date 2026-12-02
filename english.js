@@ -396,6 +396,7 @@ function englishHome() {
   const book = x => `<button class="book" data-sid="${escH(x.id)}" aria-label="${escH(x.title)}">${bookCoverHTML(x)}${rd[x.id] ? '<span class="bk-done">✅</span>' : ''}</button>`;
   stage.innerHTML = `<div class="home">
     <div class="hero"><div class="fox">🦊</div><div><h1>English</h1><p>Pick a book to read!</p></div></div>
+    ${list.length ? '' : '<p class="hint">No books yet. Ask a grown-up to add some! 📚</p>'}
     ${groups.map(g => `<h2 class="dlv">${escH(g)}</h2><div class="shelf">${list.filter(x => x.group === g).map(book).join('')}</div>`).join('')}
     <button class="scan-btn" id="scan">📷 Read my own book</button></div>`;
   stage.querySelectorAll('[data-sid]').forEach(n => n.onclick = () => { const x = list.find(y => y.id === n.dataset.sid); if (x) storyScreen(x.title, x.text, x.id, x.imgId, x); });

@@ -159,16 +159,5 @@ const HEART = {
   give: [["g", "guh"], ["i", "ih"], ["v", "vvv"], ["e", null]],
 };
 
-// Đoạn văn cho từng unit (id unit → văn bản). Chỉ dùng âm đã học + heart words tích lũy.
-const STORIES = {
-  1: "Pat sat in a pit. Sit, Nan, sit. An ant sat in a pan. Tap, tap, tap! Sip, Pat, sip. Nip, Nan, nip. Pat is in a tin. Tip it in. Nan is at it. It is a tan pin. Nap, nap, nap.",
-  2: "Dad got a map. A kid got a kit. The kid can go to the dog. The dog can dig. Dig, dig, dig! A man can mop. A cat sat on a cot. The cat can not go on the mat. Dad got a dot. It is a gap. No, no, no!",
-  3: "The hen is red. The red hen sat on a bed. Ben has a pen and a net. A bug bit Ben on the lip. A bug sat on a leg. We run in the sun. It is fun! A bus ran to a hut. Ten bugs sat on a rug. He got a fig in a cup. A fin is on the lid. We hug the hen.",
-  4: "The king said, \"Sing a song!\" The king can sing. The king has a ring and a thin chin. This duck was on a ship. The duck had a sock on its neck. Then the duck ran to the shop. It got a fish in a dish. Chop, chop, chop! That chip is thin. Pack the fish, then go back. It is much fun. You can sing a song!",
-  5: "I see a train in the rain. The mail is on the train. My goat is on the road. The goat has a tail and a coat. A bee is in a tree. The bee can see a seed. My feet are in the rain. I need a boat! They need a boat.",
-  6: "Jan has a jug of jam. Mix the jam. Yum, yum! Jan got in a van. The van went to the vet. A fox is in a box. The fox can zip and zap. A jet can win! Six jets can zip. A web is wet. Quack, quack! Do not quit! What is in the box? Yes, it is jam!",
-  7: "Jake can bake a cake. Jake can take the cake to the lake. One kite is at the lake. Jake can ride a bike to the gate. He is late! A snake is at the gate. Jake can hide. The snake has a nose and a tail. Jake has a rope and a bone. A note said, \"Come home at five.\" Jake got home at nine. He has a joke, a cube, and a cute tube. Some wave is in the lake. I like the lake. Make a game. Make a name. Make a line. Dig a hole.",
-  8: "A car is at the farm. There is corn at the farm. It is dark, and a star is up. A storm is at the park. Her fort is at the park. A horn is on a bar. Who has a fork? Your fork is in a jar. Sort the card in the jar. Her fern is short.",
-  9: "One day, a clown was in the town. The clown can play in the pool. The clown has a brown boot and a spoon. Look, a cow is on the hay! The clown put food on a tray. Now the moon is up. The clown put a coin in the soil. How can oil boil? Dig down with a tool. We were at the zoo. May we stay?",
-  10: "At night, the light is bright. I sit on a seat at the beach. A few people are at the sea. A leaf blew in the sea. I have a new team. We give tea to the people. I have a dream. A bean grew high in the night. It is right! I eat meat and chew.",
-};
+// Đoạn văn mặc định theo unit (id unit → văn bản). Đã xoá các sách mẫu; sách do bạn thêm nằm ở Ghi âm → Đoạn văn mới.
+const STORIES = {};
