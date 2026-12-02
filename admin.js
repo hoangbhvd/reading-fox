@@ -233,22 +233,56 @@ function chipClass(p) {
   if (Store.has(p.key)) return 'rec';
   return p.unk ? 'new' : 'def';
 }
+// Mã của đoạn văn đang soạn (cần có trước khi lưu để gắn ảnh từng trang)
+const storyId = () => draft.id || draft.tmpId || (draft.tmpId = 'c' + Date.now().toString(36));
+// ảnh của trang: giữ tỉ lệ, cạnh dài tối đa 900px
+function imageToFit(file, max = 900) {
+  return new Promise((res, rej) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      c.toBlob(b => b ? res(b) : rej(new Error('Không xử lý được ảnh')), 'image/jpeg', .85);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('Không đọc được ảnh này')); };
+    img.src = url;
+  });
+}
+// danh sách trang + ô chọn ảnh cho từng trang
+function renderPages() {
+  const box = $('#pgs'); if (!box) return;
+  if (!draft.text.trim()) { box.innerHTML = ''; return; }
+  const pages = splitPages(draft.text), id = storyId();
+  box.innerHTML = `<div class="pgrid">${pages.map((t, n) => { const k = 'si:' + id + ':' + n, u = Store.url(k); return `<div class="pg" data-n="${n}">
+      <div class="pgimg">${u ? `<img src="${u}" alt="">` : '<span>🖼️</span>'}</div>
+      <div class="pgt"><b>Trang ${n + 1}</b><small>${esc(t.slice(0, 60))}${t.length > 60 ? '…' : ''}</small>
+        <label class="btn sm">${u ? 'Đổi ảnh' : '📷 Thêm ảnh'}<input type="file" accept="image/*" hidden></label>${u ? '<button class="btn sm" data-rm="1">Xoá ảnh</button>' : ''}</div></div>`; }).join('')}</div>
+    <p class="note">${pages.length} trang. Ảnh gắn theo số trang: nếu sau này đổi thứ tự trang thì chọn lại ảnh.</p>`;
+  box.querySelectorAll('.pg').forEach(el => {
+    const k = 'si:' + id + ':' + el.dataset.n;
+    el.querySelector('input').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { await Store.putClip(k, await imageToFit(f)); renderPages(); } catch (err) { alert(err.message); } };
+    const rm = el.querySelector('[data-rm]'); if (rm) rm.onclick = async () => { await Store.delClip(k); renderPages(); };
+  });
+}
 function renderStory() {
   const saved = myStories();
   main.innerHTML = `<div class="panel"><h2>Thêm đoạn văn mới</h2>
       <p class="note">Gõ hoặc dán đoạn văn, rồi bấm <b>Phân tích</b>. App tự tách từng từ thành các phần: phần nào đã có trong dữ liệu thì <b>dùng lại</b> (kể cả bản ghi âm đã có), phần mới sẽ được liệt kê để bạn ghi âm. Sau khi lưu, đoạn văn xuất hiện ở màn hình chính của bé (mục 📚).</p>
       <label>Tiêu đề</label><input id="st" value="${esc(draft.title)}" placeholder="Ví dụ: My cat">
       <label>Đoạn văn</label><textarea id="sx" class="big">${esc(draft.text)}</textarea>
+      <p class="note">Muốn chia thành nhiều trang (mỗi trang một ảnh), gõ một dòng chỉ có <b>---</b> giữa các trang.</p>
+      <div id="pgs"></div>
       <div class="row"><button class="btn pri" id="an">Phân tích</button><button class="btn" id="sv">${draft.id ? 'Cập nhật đoạn văn' : 'Lưu đoạn văn vào app'}</button>${draft.id ? '<button class="btn" id="nw">Đoạn mới</button>' : ''}<span id="smsg" class="ok"></span></div>
       <div id="res"></div><div id="pedit2"></div></div>
     <div class="panel"><h2>Đoạn văn đã lưu</h2>${saved.length ? saved.map(s => `<div class="saved"><b>${esc(s.title)}</b><span class="note">${textWords(s.text).length} từ</span><button class="btn sm" data-edit="${esc(s.id)}">Sửa</button><button class="btn sm" data-del="${esc(s.id)}">Xoá</button></div>`).join('') : '<p class="note">Chưa có đoạn nào.</p>'}</div>`;
   $('#st').oninput = e => draft.title = e.target.value;
-  $('#sx').oninput = e => { draft.text = e.target.value; draft.analyzed = false; };
+  $('#sx').oninput = e => { draft.text = e.target.value; draft.analyzed = false; renderPages(); };
+  renderPages();
   $('#an').onclick = () => { draft.analyzed = true; analysis(); };
   $('#sv').onclick = () => {
     if (!draft.title.trim() || !draft.text.trim()) { alert('Hãy nhập tiêu đề và đoạn văn.'); return; }
     const c = Store.custom(), list = [...(c.myStories || [])];
-    const id = draft.id || 'c' + Date.now().toString(36);
+    const id = storyId();
     const entry = { id, title: draft.title.trim(), text: draft.text.trim() }, i = list.findIndex(x => x.id === id);
     if (i >= 0) list[i] = entry; else list.push(entry);
     c.myStories = list; Store.saveCustom(c); draft.id = id; draft.analyzed = true; show();
@@ -259,6 +293,7 @@ function renderStory() {
   main.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
     if (!confirm('Xoá đoạn văn này? (Bản ghi âm và cách tách đã lưu vẫn được giữ.)')) return;
     const c = Store.custom(); c.myStories = (c.myStories || []).filter(x => x.id !== b.dataset.del); Store.saveCustom(c);
+    Store.keysWithPrefix('si:' + b.dataset.del + ':').forEach(k => Store.delClip(k));
     if (draft.id === b.dataset.del) draft = { id: null, title: '', text: '', analyzed: false }; show();
   });
   if (draft.analyzed && draft.text.trim()) analysis();

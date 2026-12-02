@@ -84,6 +84,8 @@ const Store = (() => {
     custom: () => custom,
     saveCustom(c) { custom = c; localStorage.setItem(CK, JSON.stringify(c)); apply(); },
     has: k => !!(urls[k] || packUrl[k]),
+    url: k => urls[k] || packUrl[k] || null,
+    keysWithPrefix: pre => Object.keys(urls).filter(k => k.startsWith(pre)),
     keys: () => Object.keys(urls),
     async putClip(key, blob) {
       if (!db) throw new Error('Trình duyệt không cho lưu âm thanh (chế độ riêng tư?)');

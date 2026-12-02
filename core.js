@@ -51,3 +51,6 @@ const unitCode = id => { const R = READING_LEVELS.find(r => r.units.includes(id)
 // Khoá bản ghi âm của MỘT CÂU trong đoạn văn: t:<câu đã chuẩn hoá>. Đọc cả câu bằng giọng thật thay cho giọng máy.
 const sentKey = s => 't:' + s.toLowerCase().replace(/[^a-z' ]+/g, ' ').replace(/\s+/g, ' ').trim();
 const splitSents = text => { const a = []; text.replace(/[^.!?]+[.!?]*"?\s*/g, m => { if (m.trim()) a.push(m.trim()); return m; }); return a; };
+
+// Đoạn văn nhiều trang: tách bằng một dòng chỉ gồm --- . Ảnh của trang n lưu ở khoá  si:<id đoạn>:<n>  (n bắt đầu từ 0).
+const splitPages = text => { const a = (text || '').split(/\n[ \t]*-{3,}[ \t]*\n/).map(t => t.trim()).filter(Boolean); return a.length ? a : [(text || '').trim()]; };

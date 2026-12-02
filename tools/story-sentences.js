@@ -10,5 +10,5 @@ try { const j = JSON.parse(fs.readFileSync(path.join(root, 'pack/index.json'), '
 // giống core.js: sentKey / splitSents
 const sentKey = s => 't:' + s.toLowerCase().replace(/[^a-z' ]+/g, ' ').replace(/\s+/g, ' ').trim();
 const out = {};
-for (const t of texts) { if (typeof t !== 'string') continue; t.replace(/[^.!?]+[.!?]*"?\s*/g, m => { if (m.trim()) out[sentKey(m.trim())] = m.trim(); return m; }); }
+for (const t0 of texts) { if (typeof t0 !== 'string') continue; const t = t0.replace(/\n[ \t]*-{3,}[ \t]*\n/g, '\n'); t.replace(/[^.!?]+[.!?]*"?\s*/g, m => { if (m.trim()) out[sentKey(m.trim())] = m.trim(); return m; }); }
 console.log(JSON.stringify(out));

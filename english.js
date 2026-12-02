@@ -92,38 +92,45 @@ function levelWords(R) {
   stage.querySelectorAll('.chip').forEach(c => c.onclick = () => explore(c.dataset.w, c));
 }
 
-function storyScreen(title, text, sid) {
+function storyScreen(title, text, sid, imgId) {
   setTop({ back: true });
-  const canMic = !!(window.SpeechRecognition || window.webkitSpeechRecognition);
-  stage.innerHTML = `<div class="card"><h2>${escH(title)}</h2>
-    <p class="hint">Tap any word to see its sounds.</p>
-    <div class="story">${storyHTML(text)}</div>
-    <div class="row"><button class="round small" id="rd" aria-label="Read to me">🔊</button>
-      ${canMic ? '<button class="mic" id="mic">🎤 Read it!</button>' : ''}
-      <button class="done-btn" id="sdone">I read it ✓</button></div><p class="hint" id="fb"></p></div>`;
-  wireStory(stage);
-  const words = [...stage.querySelectorAll('.w')], targets = words.map(b => cleanWord(b.textContent));
-  let starred = false;
+  const pages = splitPages(text), canMic = !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+  let p = 0, starred = false;
   const reward = () => { if (starred) return; starred = true; sfx.ok(); burst($('#sdone')); if (sid && !(S.read || {})[sid]) { S.read = { ...S.read, [sid]: true }; addStar(); save(); } else if (!sid) addStar(); };
-  $('#sdone').onclick = () => { reward(); $('#fb').textContent = 'Great reading! 🌟'; };
-  const mic = $('#mic');
-  if (mic) {
-    let rec = null;
-    mic.onclick = () => {
-      closePop();
-      if (rec) { rec.stop(); return; }
-      words.forEach(b => b.classList.remove('good'));
-      rec = listenLong(t => { const heard = new Set(norm(t)); words.forEach((b, i) => b.classList.toggle('good', heard.has(targets[i]))); });
-      if (!rec) return;
-      rec.onend(() => {
-        mic.classList.remove('rec'); mic.textContent = '🎤 Read it!';
-        const ok = words.filter(b => b.classList.contains('good')).length, ratio = ok / Math.max(1, words.length);
-        $('#fb').textContent = ratio >= .6 ? 'Great reading! 🌟' : 'Nice try! Tap the words and try again 💪';
-        if (ratio >= .6) reward(); rec = null;
-      });
-      mic.classList.add('rec'); mic.textContent = '■ Stop'; $('#fb').textContent = 'Read the story out loud… 👂'; rec.start();
-    };
-  }
+  const showPage = () => {
+    closePop();
+    const last = p === pages.length - 1, img = imgId ? Store.url('si:' + imgId + ':' + p) : null;
+    stage.innerHTML = `<div class="card"><h2>${escH(title)}${pages.length > 1 ? ` <small>· ${p + 1}/${pages.length}</small>` : ''}</h2>
+      ${img ? `<img class="spimg" src="${img}" alt="">` : ''}
+      <p class="hint">Tap any word to see its sounds.</p>
+      <div class="story">${storyHTML(pages[p])}</div>
+      <div class="row">${p ? '<button class="round small" id="pv" aria-label="Previous page">⬅</button>' : ''}<button class="round small" id="rd" aria-label="Read to me">🔊</button>
+        ${canMic ? '<button class="mic" id="mic">🎤 Read it!</button>' : ''}
+        ${last ? '<button class="done-btn" id="sdone">I read it ✓</button>' : '<button class="done-btn" id="pn">Next page ➜</button>'}</div><p class="hint" id="fb"></p></div>`;
+    wireStory(stage);
+    if (p) $('#pv').onclick = () => { p--; showPage(); };
+    if (!last) $('#pn').onclick = () => { p++; showPage(); }; else $('#sdone').onclick = () => { reward(); $('#fb').textContent = 'Great reading! 🌟'; };
+    const words = [...stage.querySelectorAll('.w')], targets = words.map(b => cleanWord(b.textContent));
+    const mic = $('#mic');
+    if (mic) {
+      let rec = null;
+      mic.onclick = () => {
+        closePop();
+        if (rec) { rec.stop(); return; }
+        words.forEach(b => b.classList.remove('good'));
+        rec = listenLong(t => { const heard = new Set(norm(t)); words.forEach((b, i) => b.classList.toggle('good', heard.has(targets[i]))); });
+        if (!rec) return;
+        rec.onend(() => {
+          mic.classList.remove('rec'); mic.textContent = '🎤 Read it!';
+          const ok = words.filter(b => b.classList.contains('good')).length, ratio = ok / Math.max(1, words.length);
+          $('#fb').textContent = ratio >= .6 ? 'Great reading! 🌟' : 'Nice try! Tap the words and try again 💪';
+          if (ratio >= .6 && last) reward(); rec = null;
+        });
+        mic.classList.add('rec'); mic.textContent = '■ Stop'; $('#fb').textContent = 'Read the story out loud… 👂'; rec.start();
+      };
+    }
+  };
+  showPage();
 }
 async function storyStep(L, ctx) {
   stage.innerHTML = `<div class="card"><h2>📖 Story time!</h2>
@@ -366,7 +373,7 @@ const firstSent = t => { const m = (t || '').trim().match(/^[^.!?]+[.!?]?/); ret
 // Danh sách bài đọc: các đoạn của từng level + đoạn bạn thêm trong trang Ghi âm (tự xuất hiện)
 const storyList = () => [
   ...READING_LEVELS.flatMap(R => R.units.filter(id => STORIES[id]).map(id => ({ id: 's' + id, group: 'Level ' + R.id, title: 'Level ' + unitCode(id), text: STORIES[id], icon: LEVELS[id - 1].sticker || '📖' }))),
-  ...myStories().map(st => ({ id: 'c' + st.id, group: '📚 My stories', title: st.title, text: st.text, icon: '📖' })),
+  ...myStories().map(st => ({ id: 'c' + st.id, imgId: st.id, group: '📚 My stories', title: st.title, text: st.text, icon: Store.has('si:' + st.id + ':0') ? `<img class="mthumb" src="${Store.url('si:' + st.id + ':0')}" alt="">` : '📖' })),
 ];
 function englishHome() {
   setTop({ back: true, icon: '⬅', onBack: () => goto('') });
@@ -376,7 +383,7 @@ function englishHome() {
     <div class="hero"><div class="fox">🦊</div><div><h1>English</h1><p>Pick a story to read!</p></div></div>
     ${groups.map(g => `<h2 class="dlv">${escH(g)}</h2><div class="munits">${list.filter(x => x.group === g).map(card).join('')}</div>`).join('')}
     <button class="scan-btn" id="scan">📷 Read my own book</button></div>`;
-  stage.querySelectorAll('[data-sid]').forEach(n => n.onclick = () => { const x = list.find(y => y.id === n.dataset.sid); if (x) storyScreen(x.title, x.text, x.id); });
+  stage.querySelectorAll('[data-sid]').forEach(n => n.onclick = () => { const x = list.find(y => y.id === n.dataset.sid); if (x) storyScreen(x.title, x.text, x.id, x.imgId); });
   $('#scan').onclick = scanScreen;
 }
 
