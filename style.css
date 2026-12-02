@@ -1,6 +1,6 @@
 :root { --orange: #ff8a3d; --orange-d: #e06d20; --green: #3fbf7f; --red: #ef5b5b; --ink: #3b2a1a; --cream: #fff4d6; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
-html, body { margin: 0; height: 100%; overflow: hidden; touch-action: manipulation; }
+html, body { margin: 0; height: 100%; overflow: hidden; touch-action: pan-x pan-y; }   /* chỉ cho cuộn: không phóng to bằng chụm hay chạm đúp */
 body { font-family: "Chalkboard SE", "Marker Felt", ui-rounded, "SF Pro Rounded", system-ui, sans-serif; color: var(--ink);
   background: linear-gradient(160deg, #fff4d6, #ffd9a8); }
 button { font: inherit; color: inherit; border: 0; cursor: pointer; }

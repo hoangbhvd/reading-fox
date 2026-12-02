@@ -49,6 +49,12 @@ function report() {
   $('#reset').onclick = () => { if (confirm('Xoá toàn bộ tiến độ của bé?')) { localStorage.removeItem(KEYS); location.hash = ''; location.reload(); } };
 }
 
+// Khoá phóng to/thu nhỏ để bé không lỡ tay: Safari trên iPad bỏ qua user-scalable=no nên phải chặn cử chỉ chụm, chạm đúp và Ctrl/⌘ + cuộn hay +/-
+['gesturestart', 'gesturechange', 'gestureend', 'dblclick'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
+document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+addEventListener('wheel', e => { if (e.ctrlKey || e.metaKey) e.preventDefault(); }, { passive: false });
+addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && ['+', '-', '=', '0'].includes(e.key)) e.preventDefault(); });
+
 addEventListener('hashchange', route);
 Store.init().then(route);
 if ('serviceWorker' in navigator && location.protocol.startsWith('http') && location.hostname !== 'localhost') navigator.serviceWorker.register('sw.js').catch(() => { });
