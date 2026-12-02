@@ -11,33 +11,50 @@ let pop = null;
 function closePop() { if (pop) { window.speechSynthesis?.cancel(); pop.remove(); pop = null; } }
 document.addEventListener('pointerdown', e => { if (pop && !pop.contains(e.target)) closePop(); });
 
+// phát một cụm: nếu cụm là từ thật thì đọc cả từ; có cách đọc đặc biệt (tion → shun) thì dùng; còn lại đọc nối các âm
+async function playChunk(c) {
+  if (c.word) return speak(c.t, .8);
+  if (c.say) return speak(c.say, .8);
+  for (const p of c.parts) { await playPart(p); await sleep(60); }
+}
 function explore(raw, anchor) {
   closePop();
   const w = cleanWord(raw); if (!w) return;
   const shown = raw.replace(/[^A-Za-z']/g, '');
-  const ps = wordParts(w);
+  const ps = wordParts(w), nSnd = ps.filter(p => p.s !== null).length;
+  let ch = chunkWord(w); if (ch.length < 2) ch = onsetRime(w) || ch;
+  const canChunk = ch.length >= 2 && ch.length < nSnd;          // chỉ dùng cụm khi thật sự ít phần hơn tách từng âm
+  let mode = canChunk ? 'chunk' : 'sound';
   const el = pop = document.createElement('div'); el.className = 'pop';
   const pic = PIC[w] || PIC[w.replace(/es$/, '')] || PIC[w.replace(/s$/, '')];  // hình minh hoạ (nếu có), kể cả dạng số nhiều
-  el.innerHTML = `<div class="pop-head">${pic ? `<span class="pop-pic">${pic}</span>` : ''}<b>${shown}</b>
-      <button class="pbtn" id="pall" aria-label="Hear word">🔊</button>
-      <button class="pbtn" id="px" aria-label="Close">✕</button></div>
-    <div class="ex-parts" id="exp">${ps.map((p, i) => `<button class="part ${p.s === null ? 'silent' : ''}" data-i="${i}">
-      <span class="t">${p.t}</span><small>${p.s === null ? 'silent' : p.s}</small></button>`).join('')}</div>`;
   document.body.appendChild(el);
-  // đặt popup ngay dưới (hoặc trên) từ được chạm, không che chính từ đó
-  if (anchor) {
-    const r = anchor.getBoundingClientRect(), pw = el.offsetWidth, ph = el.offsetHeight;
-    const left = Math.max(8, Math.min(innerWidth - pw - 8, r.left + r.width / 2 - pw / 2));
-    let top = r.bottom + 12, up = false;
-    if (top + ph > innerHeight - 8) { top = r.top - ph - 12; up = true; }
-    el.style.left = left + 'px'; el.style.top = Math.max(8, top) + 'px';
-    el.style.setProperty('--ax', Math.max(18, Math.min(pw - 18, r.left + r.width / 2 - left)) + 'px');
-    el.classList.add(up ? 'up' : 'down');
-  } else { el.style.left = '50%'; el.style.top = '30%'; el.style.transform = 'translateX(-50%)'; }
-  const parts = [...el.querySelectorAll('.part')];
-  $('#px', el).onclick = closePop;
-  $('#pall', el).onclick = () => speak(w, .8);
-  parts.forEach((b, k) => b.onclick = async () => { b.classList.add('lit'); await playPart(ps[k]); b.classList.remove('lit'); });
+  const place = () => {
+    // đặt popup ngay dưới (hoặc trên) từ được chạm, không che chính từ đó
+    el.classList.remove('up', 'down');
+    if (anchor) {
+      const r = anchor.getBoundingClientRect(), pw = el.offsetWidth, ph = el.offsetHeight;
+      const left = Math.max(8, Math.min(innerWidth - pw - 8, r.left + r.width / 2 - pw / 2));
+      let top = r.bottom + 12, up = false;
+      if (top + ph > innerHeight - 8) { top = r.top - ph - 12; up = true; }
+      el.style.left = left + 'px'; el.style.top = Math.max(8, top) + 'px';
+      el.style.setProperty('--ax', Math.max(18, Math.min(pw - 18, r.left + r.width / 2 - left)) + 'px');
+      el.classList.add(up ? 'up' : 'down');
+    } else { el.style.left = '50%'; el.style.top = '30%'; el.style.transform = 'translateX(-50%)'; }
+  };
+  const render = () => {
+    el.innerHTML = `<div class="pop-head">${pic ? `<span class="pop-pic">${pic}</span>` : ''}<b>${shown}</b>
+        <button class="pbtn" id="pall" aria-label="Hear word">🔊</button>
+        ${canChunk ? `<button class="pbtn" id="pmode" aria-label="${mode === 'chunk' ? 'Show each sound' : 'Show chunks'}">${mode === 'chunk' ? '🔬' : '🧩'}</button>` : ''}
+        <button class="pbtn" id="px" aria-label="Close">✕</button></div>
+      ${mode === 'chunk'
+        ? `<div class="ex-parts chunks">${ch.map((c, i) => `<button class="part chunk" data-i="${i}"><span class="t">${c.t}</span></button>`).join('')}</div><p class="chint">Tap a chunk · 🔬 for each sound</p>`
+        : `<div class="ex-parts" id="exp">${ps.map((p, i) => `<button class="part ${p.s === null ? 'silent' : ''}" data-i="${i}"><span class="t">${p.t}</span><small>${p.s === null ? 'silent' : p.s}</small></button>`).join('')}</div>${canChunk ? '<p class="chint">🧩 back to chunks</p>' : ''}`}`;
+    $('#px', el).onclick = closePop;
+    $('#pall', el).onclick = () => speak(w, .8);
+    const pm = $('#pmode', el); if (pm) pm.onclick = () => { mode = mode === 'chunk' ? 'sound' : 'chunk'; render(); place(); };
+    el.querySelectorAll('.part').forEach((b, k) => b.onclick = async () => { b.classList.add('lit'); await (mode === 'chunk' ? playChunk(ch[k]) : playPart(ps[k])); b.classList.remove('lit'); });
+  };
+  render(); place();
   speak(w, .8);
 }
 

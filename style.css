@@ -316,3 +316,5 @@ button.dsw.on { box-shadow: 0 0 0 5px var(--ink); transform: scale(1.12); }
 .lvchips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:4px 0 8px;width:100%}
 .lvchip{padding:8px 16px;border-radius:999px;border:2px solid #e6d9c2;background:#fff;font:inherit;font-weight:700;font-size:18px;cursor:pointer}
 .lvchip small{opacity:.55;font-weight:600}.lvchip.on{background:#ffb84d;border-color:#ffb84d;color:#fff}.lvchip.on small{opacity:.85}
+
+.part.chunk{padding:8px 18px}.part.chunk .t{font-size:34px}.chunks{gap:8px}.chint{margin:6px 0 0;font-size:13px;opacity:.6;text-align:center}
