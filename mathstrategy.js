@@ -54,9 +54,12 @@ const STRATS = {
     icon: '✂️', title: 'Add: Break Apart', sub: 'Split one number into tens and ones.', vi: 'Tách số hạng',
     make() { let a, b; do { a = ri(13, 68); b = ri(13, 82); } while (a % 10 === 0 || b % 10 === 0 || b < 10 || a + b > 100); return { a, b }; },
     text: p => `${p.a} + ${p.b}`,
-    html: (p, B) => `<div class="stbig">${p.a} + <span class="stsp">${p.b}<em>╱╲</em></span> = ?</div>
-      <div class="stl">${B('a')} <b>+</b> ${B('tn')} <b>+</b> ${B('on')}</div><div class="stv2">╲╱</div>
-      <div class="stl">${B('s')} <b>+</b> ${B('on2')} <b>=</b> ${B('t')}</div>
+    html: (p, B) => `<div class="stsg">
+      <b class="g1">${p.a}</b><b class="g2">+</b><b class="g4">${p.b}</b><b class="g5">= ?</b>
+      <svg class="gup"><line x1="50%" y1="2" x2="19%" y2="100%"/><line x1="50%" y1="2" x2="81%" y2="100%"/></svg>
+      <span class="r3 g1">${B('a')}</span><b class="r3 g2">+</b><span class="r3 g3">${B('tn')}</span><b class="r3 g4">+</b><span class="r3 g5">${B('on')}</span>
+      <svg class="gdn"><line x1="19%" y1="0" x2="50%" y2="95%"/><line x1="81%" y1="0" x2="50%" y2="95%"/></svg><svg class="gbar"><line x1="50%" y1="0" x2="50%" y2="95%"/></svg>
+      <span class="r5 g2">${B('s')}</span><b class="r5 gm">+</b><span class="r5 g5">${B('on2')}</span><b class="r5 g6">=</b><span class="r5 g7">${B('t')}</span></div>
       <div class="stl"><b>So, ${p.a} + ${p.b} =</b> ${B('so')}</div>`,
     check(p, v) {
       const bad = {}, tn = Math.floor(p.b / 10) * 10, on = p.b % 10;
