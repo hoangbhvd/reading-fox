@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tạo giọng AI (edge-tts) cho phần Ôn thi: tiếng Anh và tiếng Việt, ghi vào voice/.
+"""Tạo giọng AI (edge-tts) cho phần Ôn thi và Tiếng Việt: tiếng Anh và tiếng Việt, ghi vào voice/.
 Chạy:  .venv/bin/python tools/tts-exam.py      (chạy lại sau khi sửa câu hỏi/lời giải thích)
 Chỉ các câu do app soạn được gửi tới dịch vụ đọc của Microsoft."""
 import asyncio, json, os, re, subprocess, sys

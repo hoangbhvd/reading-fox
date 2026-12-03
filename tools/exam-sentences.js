@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Liệt kê mọi câu phần Ôn thi có thể đọc (chạy chính mã của app trên một DOM giả) → JSON { mã: [ngôn ngữ, câu] }.
+// Liệt kê mọi câu phần Ôn thi và Tiếng Việt có thể đọc (chạy chính mã của app trên một DOM giả) → JSON { mã: [ngôn ngữ, câu] }.
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const root = path.join(__dirname, '..');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8').replace(/^'use strict';/, '');
@@ -52,8 +52,9 @@ const main = `
     if (q.check) { const s = q.solve(); Object.values(q.check({})).forEach(hint); for (const k of Object.keys(s)) Object.values(q.check({ ...s, [k]: typeof s[k] === 'number' ? s[k] + 1 : (s[k] === '+' ? '−' : '+') })).forEach(hint); }
     await q.scene(fake()).play(async () => true, () => {});
   }
+  for (const t of vnVoiceLines()) await speak(t, 1, 'vi-VN');
   return JSON.stringify(out);
 })()
 `;
-const files = ['mathstrategy.js', 'mathanim.js', 'examscene.js', 'exam.js'].map(read);
+const files = ['mathstrategy.js', 'mathanim.js', 'examscene.js', 'exam.js', 'vietnamese.js'].map(read);
 vm.runInNewContext(pre + files.join('\n;\n') + main, { console }).then(s => process.stdout.write(s)).catch(e => { console.error(e); process.exit(1); });
